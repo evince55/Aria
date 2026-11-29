@@ -13,8 +13,7 @@
 
 I wanted an iPhone music player that plays my own files well, has a serious equalizer, and doesn't need a subscription. So I built one.
 
-**Aria is an iPhone music player for music you already own.** You can import files straight from the Files app, shape the sound with a 10-band equalizer (including tuning profiles for hundreds of specific headphones), build playlists, and stream from your own home server. It works fully offline, with no account, and every feature is free.
-<!-- EUGENE: change the first paragraph if the real reason was different. This is your story, in your words. -->
+**Aria is an iPhone music player for music you already own.** You can import files straight from the Files app, shape the sound with a 10-band equalizer (including tuning profiles for hundreds of specific headphones), build playlists, and stream from your own home server. It works fully offline, with no account, and every feature is free. This app was built by an audiophile, for audiophiles.
 
 - **Built from scratch in SwiftUI** with zero third-party libraries.
 - **Tested:** 475 automated iOS tests plus 121 tests for the server.
@@ -99,13 +98,12 @@ Before letting anyone else run the server, I audited it and fixed four bugs: an 
 
 ## Reflections and next steps
 
-**What I learned.** Building a real app taught me more than any assignment, because nobody tells you which parts matter. Most of my time didn't go to features. It went to the boring things that make an app trustworthy: not losing someone's queue, handling a dropped connection, and making the first-time experience actually work.
-<!-- EUGENE: rewrite this in your own voice. This is what graders read for reflection and personality. -->
+**What I learned.** Building a real app taught me more than any university assignment, because nobody tells you which parts matter and where to start. Most of my time didn't go to features. It went to the boring things that make an app trustworthy like not losing someone's queue, handling a dropped connection, and making the first-time experience functional and enjoyable. Building an application that is error free for a variety of other users is much different that hashing out errors on your local machine.
 
 **Next steps.**
 - Publish Aria on the App Store, so people don't need Xcode to install it.
 - Add offline downloads for Subsonic servers.
-- Get feedback from real users beyond my friends.
+- Get feedback from real users on the App Store beyond my friends.
 
 **Get involved.** Try it, open an issue, or send a pull request. You can reach me on [LinkedIn](https://linkedin.com/in/eugenevincent) or through [chai-homelab.com](https://chai-homelab.com/contact). Thanks for reading!
 
