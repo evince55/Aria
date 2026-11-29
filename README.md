@@ -23,10 +23,9 @@ I wanted an iPhone music player that plays my own files well, has a serious equa
 
 ## Demo video
 
-<!-- EUGENE: upload to YouTube as UNLISTED (not private), then replace VIDEO_ID in both places below. Test the link in an incognito window. -->
-[![Watch the Aria demo](https://img.youtube.com/vi/VIDEO_ID/maxresdefault.jpg)](https://www.youtube.com/watch?v=VIDEO_ID)
+[![Watch the Aria demo on YouTube](https://i.ytimg.com/vi/6-EzJsHOPM0/hqdefault.jpg)](https://youtu.be/6-EzJsHOPM0)
 
-*A walkthrough with voiceover: importing music, the player, the equalizer and AutoEQ headphone profiles, and searching a home server.*
+*▶️ [Watch the 2-minute demo on YouTube](https://youtu.be/6-EzJsHOPM0): a walkthrough with voiceover covering the library, the player, the parametric equalizer, AutoEQ headphone profiles, and search.*
 
 ## Screenshots
 
