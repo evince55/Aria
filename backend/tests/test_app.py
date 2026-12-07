@@ -755,3 +755,58 @@ def test_resolve_prefers_visionos_client(monkeypatch):
     clients = seen["opts"]["extractor_args"]["youtube"]["player_client"]
     assert clients[0] == "visionos"
     assert "tv_embedded" not in clients  # removed from yt-dlp; only logs a warning
+
+
+# ---------------------------------------------------------------------------
+# GET /api/cover without an artist (local files with no artist tag)
+# ---------------------------------------------------------------------------
+
+def _no_lookup(term):
+    raise AssertionError(f"unexpected outbound lookup for {term!r}")
+
+
+def test_cover_without_artist_or_duration_returns_null_without_lookup(client, monkeypatch):
+    # The iOS client omits `artist` when it has none; this used to be a 422.
+    monkeypatch.setattr(appmod, "_itunes_search_sync", _no_lookup)
+    monkeypatch.setattr(appmod, "_youtube_thumbnail_sync", _no_lookup)
+    r = client.get("/api/cover", params={"title": "Intro"})
+    assert r.status_code == 200
+    assert r.json() == {"cover_url": None, "source": None}
+
+
+def test_cover_without_artist_accepts_itunes_match_of_same_length(client, monkeypatch):
+    seen = {}
+
+    def fake_itunes(term):
+        seen["term"] = term
+        return [
+            _itunes_result(artwork="https://x/other/100x100bb.jpg", track_time_millis=95000),
+            _itunes_result(artwork="https://x/match/100x100bb.jpg", track_time_millis=201500),
+        ]
+
+    monkeypatch.setattr(appmod, "_itunes_search_sync", fake_itunes)
+    monkeypatch.setattr(appmod, "_youtube_thumbnail_sync", _no_lookup)
+    r = client.get("/api/cover", params={"title": "Song", "duration": 200.4})
+    assert r.status_code == 200
+    assert r.json() == {"cover_url": "https://x/match/600x600bb.jpg", "source": "itunes"}
+    assert seen["term"] == "Song"
+
+
+def test_cover_without_artist_rejects_length_mismatch_and_skips_youtube(client, monkeypatch):
+    # Same title, different song: a 30 s length gap means the artwork would be
+    # wrong, and a title-only YouTube search would be a guess too.
+    monkeypatch.setattr(
+        appmod, "_itunes_search_sync",
+        lambda term: [_itunes_result(track_time_millis=230000)],
+    )
+    monkeypatch.setattr(appmod, "_youtube_thumbnail_sync", _no_lookup)
+    r = client.get("/api/cover", params={"title": "Song", "duration": 200})
+    assert r.status_code == 200
+    assert r.json() == {"cover_url": None, "source": None}
+
+
+def test_cover_with_artist_still_requires_nothing_else(client, monkeypatch):
+    monkeypatch.setattr(appmod, "_itunes_search_sync", lambda term: [_itunes_result()])
+    r = client.get("/api/cover", params={"title": "Song", "artist": "Artist", "duration": 0})
+    assert r.status_code == 200
+    assert r.json()["source"] == "itunes"
