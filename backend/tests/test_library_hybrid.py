@@ -13,13 +13,16 @@ seam with deterministic fake vectors — no network, no real IPs. sqlite-vec
 itself IS exercised for real (it is a local loadable extension, not a network
 dependency).
 """
+import asyncio
 import logging
 import math
 import os
 import re
 import sqlite3
 import sys
+import time
 
+import httpx
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -464,3 +467,61 @@ def test_hybrid_path_never_logs_raw_text(client, up, caplog):
         if not r.name.startswith(("httpx", "httpcore")))
     assert secret_title not in server_text
     assert secret_query not in server_text
+
+
+# ---------------------------------------------------------------------------
+# A hanging embedder must not freeze the event loop
+# ---------------------------------------------------------------------------
+
+class HangingEmbedder(libindex.Embedder):
+    """Unreachable embedder that, like a real one behind a dead tailscale
+    route, blocks for its full timeout before failing."""
+
+    def __init__(self, delay):
+        super().__init__(url="http://embedder.invalid/v1/embeddings")
+        self.delay = delay
+
+    def _post(self, texts):
+        time.sleep(self.delay)
+        raise libindex.EmbedderError("stubbed: timed out")
+
+    def _probe(self):
+        time.sleep(self.delay)
+        return False
+
+
+HANG_S = 0.75
+
+
+@pytest.mark.parametrize("endpoint", ["health", "sync", "query"])
+def test_hanging_embedder_does_not_stall_other_requests(client, monkeypatch, endpoint):
+    # Seed one pending track with the default (instantly failing) embedder so
+    # the query path has something to backfill.
+    assert _sync(client, [_track("t1", title="calm guitar")]).status_code == 200
+    monkeypatch.setattr(appmod, "_embedder", HangingEmbedder(HANG_S))
+
+    def slow_request(ac):
+        if endpoint == "health":
+            return ac.get("/api/health")
+        if endpoint == "sync":
+            return ac.post("/api/library/sync", json={
+                "device_id": DEVICE, "tracks": [_track("t2", title="loud metal")],
+                "deleted_track_ids": []})
+        return ac.get("/api/library/query",
+                      params={"device_id": DEVICE, "q": "calm", "k": 5})
+
+    async def run():
+        transport = httpx.ASGITransport(app=appmod.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as ac:
+            t0 = time.perf_counter()
+            slow = asyncio.create_task(slow_request(ac))
+            await asyncio.sleep(0.1)  # let the slow request reach the embedder
+            fast = await ac.get("/api/metrics")
+            fast_done = time.perf_counter() - t0
+            return await slow, fast, fast_done
+
+    slow_resp, fast_resp, fast_done = asyncio.run(run())
+    assert slow_resp.status_code == 200
+    assert fast_resp.status_code == 200
+    # On the event loop, /api/metrics would wait out the whole hang (>= 0.75 s).
+    assert fast_done < 0.4, f"/api/metrics took {fast_done:.2f}s behind /{endpoint}"

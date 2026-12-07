@@ -706,6 +706,9 @@ def _radio_sync(seed_video_id: str, limit: int) -> list[dict]:
 # Cover-art lookup
 # ---------------------------------------------------------------------------
 COVER_HTTP_TIMEOUT_SECONDS = float(os.environ.get("COVER_HTTP_TIMEOUT_SECONDS", "5"))
+# A title-only cover lookup (no artist tag) accepts an iTunes track only if
+# its length is within this many seconds of the local file's duration.
+COVER_TITLE_ONLY_TOLERANCE_S = 2.0
 _ITUNES_ARTWORK_SIZE_RE = re.compile(r"\d+x\d+bb\.jpg$")
 
 
@@ -819,10 +822,44 @@ def _cover_cache_key(title: str, artist: str, duration_seconds: Optional[float])
     return f"{_normalize_match_text(title)}\x00{_normalize_match_text(artist)}\x00{bucket}"
 
 
+def _lookup_cover_title_only_sync(title: str,
+                                  duration_seconds: Optional[float]) -> dict:
+    """Cover lookup for a track with no artist tag (runs in executor).
+
+    A bare title like "Intro" matches many songs, so an iTunes hit is only
+    accepted when its length is within COVER_TITLE_ONLY_TOLERANCE_S of the
+    file's own duration; with no duration there is nothing to check against
+    and no lookup is made. There is deliberately no YouTube fallback here: a
+    title-only ytsearch1 would be a guess. Never raises."""
+    miss = {"cover_url": None, "source": None}
+    if duration_seconds is None:
+        return miss
+    try:
+        results = _itunes_search_sync(title)
+    except Exception as e:
+        logger.warning("iTunes title-only cover lookup failed for %r: %s", title, e)
+        return miss
+    target_ms = duration_seconds * 1000
+    tolerance_ms = COVER_TITLE_ONLY_TOLERANCE_S * 1000
+    close = [
+        r for r in results
+        if r.get("artworkUrl100")
+        and isinstance(r.get("trackTimeMillis"), (int, float))
+        and abs(r["trackTimeMillis"] - target_ms) <= tolerance_ms
+    ]
+    if not close:
+        return miss
+    best = min(close, key=lambda r: abs(r["trackTimeMillis"] - target_ms))
+    return {"cover_url": _upscale_itunes_artwork(best["artworkUrl100"]),
+            "source": "itunes"}
+
+
 def _lookup_cover_sync(title: str, artist: str, duration_seconds: Optional[float]) -> dict:
     """Synchronous cover lookup (runs in executor): iTunes first, YouTube
     thumbnail as fallback. Never raises — any failure degrades to a null
     result so the endpoint never 500s on a flaky upstream."""
+    if not artist:
+        return _lookup_cover_title_only_sync(title, duration_seconds)
     term = f"{artist} {title}".strip()
 
     try:
@@ -1268,20 +1305,29 @@ async def radio(
 async def cover(
     request: Request,
     title: str = Query(..., description="Track title"),
-    artist: str = Query(..., description="Track artist"),
+    artist: Optional[str] = Query(
+        None,
+        description=(
+            "Track artist. Optional: the iOS client omits it for local files "
+            "with no artist tag. Without it the lookup is title-only and only "
+            "accepts a match whose length agrees with `duration`."
+        ),
+    ),
     duration: Optional[float] = Query(
         None, description="Track duration in seconds, used to break ties between releases"
     ),
     _auth: None = Depends(_require_api_key),
 ):
     """
-    Look up the best album-cover image URL for a (title, artist[, duration])
+    Look up the best album-cover image URL for a (title[, artist][, duration])
     triple — used to populate artwork for local/offline tracks with no
     embedded cover art.
 
     Primary source is the iTunes Search API (upscaled to 600x600, no API
     key); if that yields nothing, falls back to a YouTube search thumbnail
-    (ytsearch1, the same machinery /api/search uses). Always returns 200 with
+    (ytsearch1, the same machinery /api/search uses). With no artist, only a
+    duration-checked iTunes match is used (see _lookup_cover_title_only_sync).
+    Always returns 200 with
     ``{"cover_url": <url or null>, "source": "itunes"|"youtube"|null}`` —
     never 404/500 on a miss or upstream failure, so the client can treat
     every response uniformly.
@@ -1289,8 +1335,10 @@ async def cover(
     _enforce_rate_limit(request, "cover", RATE_LIMIT_COVER_PER_MIN)
 
     title = title.strip()[:MAX_QUERY_LEN]
-    artist = artist.strip()[:MAX_QUERY_LEN]
-    if not title or not artist:
+    artist = (artist or "").strip()[:MAX_QUERY_LEN]
+    if duration is not None and not duration > 0:
+        duration = None  # 0 / negative / NaN carry no length information
+    if not title or (not artist and duration is None):
         return {"cover_url": None, "source": None}
 
     cache_key = _cover_cache_key(title, artist, duration)
@@ -1367,8 +1415,13 @@ async def library_sync(request: Request, _auth: None = Depends(_require_api_key)
         raise HTTPException(status_code=400, detail=str(e))
     # The sync writes to disk — same guard as downloads (spec §9: abuse surface).
     _check_disk_space(len(body))
-    return _get_library_index().sync(device_id, tracks, deleted_ids,
-                                     embedder=_get_embedder())
+    # sync() makes blocking embedder HTTP calls (up to ~20 s when the embed
+    # server is down), so run it on a worker thread: on the event loop it
+    # would stall every other request. LibraryIndex is thread-safe (one
+    # check_same_thread=False connection behind a lock).
+    index, embedder = _get_library_index(), _get_embedder()
+    return await asyncio.to_thread(index.sync, device_id, tracks, deleted_ids,
+                                   embedder=embedder)
 
 
 @app.get("/api/library/query")
@@ -1392,8 +1445,11 @@ async def library_query(
         raise HTTPException(status_code=400, detail=str(e))
     query_text = q.strip()[:MAX_QUERY_LEN]
     start = time.perf_counter()
-    out = _get_library_index().query(device_id, query_text, k,
-                                     embedder=_get_embedder())
+    # Off the event loop for the same reason as library_sync: the embed
+    # backfill + query embedding block on HTTP.
+    index, embedder = _get_library_index(), _get_embedder()
+    out = await asyncio.to_thread(index.query, device_id, query_text, k,
+                                  embedder=embedder)
     latency_ms = (time.perf_counter() - start) * 1000
     logger.info(
         "library query device=%s… qlen=%d k=%d mode=%s results=%d (%.0fms)",
@@ -1429,6 +1485,14 @@ async def health():
     files = [f for f in CACHE_DIR.glob("*.*") if not f.name.startswith(".")]
     total = _metrics["total_requests"]
     errors = _metrics["total_errors"]
+    # Embedder.status() re-probes the embed server once its ~30 s cache
+    # expires, with a blocking urllib call that takes the full 3 s timeout
+    # when the server is offline. A monitor polling every ~30 s would then
+    # freeze the event loop (and every in-flight request) for 3 s each time,
+    # so both index calls run on a worker thread.
+    index, embedder = _get_library_index(), _get_embedder()
+    track_count = await asyncio.to_thread(index.track_count)
+    embedder_status = await asyncio.to_thread(embedder.status)
     return {
         "status": "ok",
         "version": app.version,
@@ -1443,10 +1507,10 @@ async def health():
         "total_errors": errors,
         "error_rate": round(errors / total, 4) if total else 0.0,
         "library_index": {
-            "tracks": _get_library_index().track_count(),
+            "tracks": track_count,
             # Live probe, cached ~30 s inside the Embedder so polling this
             # endpoint never hammers (or wakes) the embed server.
-            "embedder": _get_embedder().status(),
+            "embedder": embedder_status,
         },
     }
 
