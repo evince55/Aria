@@ -14,6 +14,7 @@ itself IS exercised for real (it is a local loadable extension, not a network
 dependency).
 """
 import asyncio
+import concurrent.futures
 import logging
 import math
 import os
@@ -525,3 +526,31 @@ def test_hanging_embedder_does_not_stall_other_requests(client, monkeypatch, end
     assert fast_resp.status_code == 200
     # On the event loop, /api/metrics would wait out the whole hang (>= 0.75 s).
     assert fast_done < 0.4, f"/api/metrics took {fast_done:.2f}s behind /{endpoint}"
+
+
+def test_hanging_library_work_leaves_the_shared_thread_pool_free(client, monkeypatch):
+    # /api/search, /api/resolve, downloads and covers all run on the loop's
+    # default thread pool. Library work that waits on a dead embedder must not
+    # take that pool's threads, or a few concurrent syncs stall playback.
+    assert _sync(client, [_track("t1", title="calm guitar")]).status_code == 200
+    monkeypatch.setattr(appmod, "_embedder", HangingEmbedder(HANG_S))
+    monkeypatch.setattr(appmod, "_search_sync", lambda q, count=25: [])
+
+    async def run():
+        # A one-thread default pool stands in for a busy one.
+        asyncio.get_running_loop().set_default_executor(
+            concurrent.futures.ThreadPoolExecutor(max_workers=1))
+        transport = httpx.ASGITransport(app=appmod.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as ac:
+            t0 = time.perf_counter()
+            slow = asyncio.create_task(ac.get(
+                "/api/health"))
+            await asyncio.sleep(0.1)
+            fast = await ac.get("/api/search", params={"q": "pool-isolation-check"})
+            fast_done = time.perf_counter() - t0
+            return await slow, fast, fast_done
+
+    slow_resp, fast_resp, fast_done = asyncio.run(run())
+    assert slow_resp.status_code == 200
+    assert fast_resp.status_code == 200
+    assert fast_done < 0.4, f"/api/search waited {fast_done:.2f}s for a pool thread"

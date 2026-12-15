@@ -810,3 +810,18 @@ def test_cover_with_artist_still_requires_nothing_else(client, monkeypatch):
     r = client.get("/api/cover", params={"title": "Song", "artist": "Artist", "duration": 0})
     assert r.status_code == 200
     assert r.json()["source"] == "itunes"
+
+
+@pytest.mark.parametrize("artist", ["Artist", None])
+def test_cover_with_infinite_duration_never_500s(client, monkeypatch, artist):
+    # The endpoint promises 200 on every input; "inf" used to overflow the
+    # cache key's int(round(...)) and return 500.
+    monkeypatch.setattr(appmod, "_itunes_search_sync", lambda term: [_itunes_result()])
+    monkeypatch.setattr(appmod, "_youtube_thumbnail_sync", _no_lookup)
+    params = {"title": "Song", "duration": "inf"}
+    if artist:
+        params["artist"] = artist
+    r = client.get("/api/cover", params=params)
+    assert r.status_code == 200
+    expected = "itunes" if artist else None  # no artist and no usable length
+    assert r.json()["source"] == expected

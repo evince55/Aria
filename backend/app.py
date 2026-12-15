@@ -1,6 +1,8 @@
 import asyncio
+import functools
 import json
 import logging
+import math
 import os
 import random
 import re
@@ -11,6 +13,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -1336,8 +1339,8 @@ async def cover(
 
     title = title.strip()[:MAX_QUERY_LEN]
     artist = (artist or "").strip()[:MAX_QUERY_LEN]
-    if duration is not None and not duration > 0:
-        duration = None  # 0 / negative / NaN carry no length information
+    if duration is not None and not (math.isfinite(duration) and duration > 0):
+        duration = None  # 0 / negative / NaN / inf carry no length information
     if not title or (not artist and duration is None):
         return {"cover_url": None, "source": None}
 
@@ -1390,6 +1393,19 @@ async def clear_cache(request: Request, _auth: None = Depends(_require_api_key))
 # observability middleware logs the path, not the query string).
 
 
+# Library work (index reads/writes and embedder HTTP, up to ~20 s per call
+# while the embed server is down) gets its own small pool. On the loop's
+# default pool it would take the threads that /api/search, /api/resolve,
+# downloads and covers run on, so a few concurrent syncs would stall playback.
+_library_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="library")
+
+
+async def _run_library(fn, *args, **kwargs):
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        _library_executor, functools.partial(fn, *args, **kwargs))
+
+
 @app.post("/api/library/sync")
 async def library_sync(request: Request, _auth: None = Depends(_require_api_key)):
     """Delta-sync a device's library snapshot into the search index.
@@ -1420,7 +1436,7 @@ async def library_sync(request: Request, _auth: None = Depends(_require_api_key)
     # would stall every other request. LibraryIndex is thread-safe (one
     # check_same_thread=False connection behind a lock).
     index, embedder = _get_library_index(), _get_embedder()
-    return await asyncio.to_thread(index.sync, device_id, tracks, deleted_ids,
+    return await _run_library(index.sync, device_id, tracks, deleted_ids,
                                    embedder=embedder)
 
 
@@ -1448,7 +1464,7 @@ async def library_query(
     # Off the event loop for the same reason as library_sync: the embed
     # backfill + query embedding block on HTTP.
     index, embedder = _get_library_index(), _get_embedder()
-    out = await asyncio.to_thread(index.query, device_id, query_text, k,
+    out = await _run_library(index.query, device_id, query_text, k,
                                   embedder=embedder)
     latency_ms = (time.perf_counter() - start) * 1000
     logger.info(
@@ -1491,8 +1507,8 @@ async def health():
     # freeze the event loop (and every in-flight request) for 3 s each time,
     # so both index calls run on a worker thread.
     index, embedder = _get_library_index(), _get_embedder()
-    track_count = await asyncio.to_thread(index.track_count)
-    embedder_status = await asyncio.to_thread(embedder.status)
+    track_count = await _run_library(index.track_count)
+    embedder_status = await _run_library(embedder.status)
     return {
         "status": "ok",
         "version": app.version,
