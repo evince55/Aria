@@ -21,6 +21,7 @@ struct AriaApp: App {
     @StateObject private var librarySearchManager = LibrarySearchManager()
 
     init() {
+        LegacySubsonicCleanup.run()
         do {
             // A music player should take over audio, not coexist: drop
             // .mixWithOthers so starting Aria interrupts/ducks other apps, and
