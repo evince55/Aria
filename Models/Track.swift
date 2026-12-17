@@ -1,5 +1,17 @@
 import Foundation
 
+/// What a saved track *is*, read from `Track.id`. The id's string format is
+/// unchanged on disk; this is the only code that parses it.
+enum TrackSource: Hashable {
+    /// An entry in `LocalLibraryManager` (`"local:<UUID>"`).
+    case library(UUID)
+    /// A server stream, keyed by its video id.
+    case stream(String)
+    /// A namespace no build can play any more (Subsonic), or a malformed
+    /// library id. Kept in user data, shown as unavailable.
+    case retired
+}
+
 struct Track: Identifiable, Codable, Hashable {
     let id: String
     let title: String
@@ -87,6 +99,30 @@ struct Track: Identifiable, Codable, Hashable {
     }
 
     var isLocal: Bool { localFileURL != nil }
+
+    // MARK: - Identity
+
+    nonisolated static let libraryPrefix = "local:"
+    nonisolated private static let retiredPrefixes = ["subsonic:"]
+
+    nonisolated static func libraryID(_ uuid: UUID) -> String {
+        libraryPrefix + uuid.uuidString
+    }
+
+    var source: TrackSource {
+        if id.hasPrefix(Self.libraryPrefix) {
+            let rest = String(id.dropFirst(Self.libraryPrefix.count))
+            guard let uuid = UUID(uuidString: rest) else { return .retired }
+            return .library(uuid)
+        }
+        if Self.retiredPrefixes.contains(where: { id.hasPrefix($0) }) { return .retired }
+        return .stream(id)
+    }
+
+    var isStreamed: Bool {
+        if case .stream = source { return true }
+        return false
+    }
 
     /// What Share puts on the pasteboard. Always text, never a URL.
     ///
