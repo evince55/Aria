@@ -509,28 +509,17 @@ final class PlayerManagerTests: XCTestCase {
         XCTAssertEqual(player.currentTrack?.id, id)
     }
 
-    func test_localTrack_asPlayerTrack_setsLocalFileURL() {
-        let url = URL(fileURLWithPath: "/tmp/foo.mp3")
-        let local = LocalTrack(
-            id: UUID(),
-            title: "T",
-            artist: "A",
-            artworkFileName: nil,
-            fileName: "foo.mp3",
-            importedAt: Date(),
-            fileSizeBytes: 100,
-            durationSeconds: 30
-        )
-        let track = local.asPlayerTrack(fileURL: url)
+    func test_localTrack_asTrack_isALibraryReferenceWithNoPath() {
+        let local = LocalTrack.fixture(title: "T", fileName: "foo.mp3")
+        let track = local.asTrack
         XCTAssertEqual(track.id, "local:\(local.id.uuidString)")
+        XCTAssertEqual(track.source, .library(local.id))
         XCTAssertEqual(track.title, "T")
-        XCTAssertEqual(track.artist, "A")
-        XCTAssertEqual(track.localFileURL, url)
-        XCTAssertTrue(track.isLocal)
+        XCTAssertEqual(track.artist, "Artist")
+        XCTAssertNil(track.thumbnailURL)
     }
 
-    func test_localTrack_asPlayerTrack_usesDefaultArtistWhenMissing() {
-        let url = URL(fileURLWithPath: "/tmp/foo.mp3")
+    func test_localTrack_asTrack_usesDefaultArtistWhenMissing() {
         let local = LocalTrack(
             id: UUID(),
             title: "T",
@@ -541,7 +530,7 @@ final class PlayerManagerTests: XCTestCase {
             fileSizeBytes: 100,
             durationSeconds: 30
         )
-        let track = local.asPlayerTrack(fileURL: url)
+        let track = local.asTrack
         XCTAssertEqual(track.artist, "This Device")
     }
 

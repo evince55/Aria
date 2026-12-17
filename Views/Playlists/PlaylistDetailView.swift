@@ -104,7 +104,7 @@ struct PlaylistDetailView: View {
     /// cleanly on any device (absolute sandbox paths would not).
     private func exportM3U() {
         let byID = Dictionary(
-            localLibraryManager.tracks.map { ("local:\($0.id.uuidString)", $0.fileName) },
+            localLibraryManager.tracks.map { (Track.libraryID($0.id), $0.fileName) },
             uniquingKeysWith: { a, _ in a }
         )
         let text = M3UPlaylist.write(tracks: currentPlaylist.tracks) { byID[$0.id] }

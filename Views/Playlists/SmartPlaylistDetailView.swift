@@ -155,7 +155,7 @@ struct SmartPlaylistDetailView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let fileName = track.localFileURL?.lastPathComponent {
+                if let fileName = localLibraryManager.localTrack(for: track)?.fileName {
                     QualityBadge(AudioQuality.forFile(fileName: fileName, sizeBytes: 0,
                                                       durationSeconds: nil),
                                  tokens: tokens)
@@ -174,7 +174,6 @@ struct SmartPlaylistDetailView: View {
             playlist,
             candidates: SmartPlaylistEngine.candidates(
                 localTracks: localLibraryManager.tracks,
-                fileURL: { localLibraryManager.fileURL(for: $0) },
                 downloads: downloadManager.records,
                 favorites: favoritesManager.tracks
             ),

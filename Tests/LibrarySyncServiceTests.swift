@@ -99,13 +99,15 @@ final class LibrarySyncServiceTests: XCTestCase {
         XCTAssertEqual(LibrarySyncService.frequentThreshold(playStats: singles), 2)
     }
 
-    func test_snapshot_skipsMissingTracks() {
-        var missing = track("gone")
-        missing.isMissing = true
+    func test_snapshot_skipsUnplayableTracks() {
+        let present = LocalTrack.fixture(title: "Kept")
+        let deleted = Track(id: Track.libraryID(UUID()), title: "Deleted", artist: "A")
         let snapshot = LibrarySyncService.buildSnapshot(
-            favorites: [missing, track("here")], playlists: [], localTracks: [],
+            favorites: [deleted, track("subsonic:1"), present.asTrack, track("here")],
+            playlists: [], localTracks: [present],
             recentlyPlayed: [], playStats: [:], now: now)
-        XCTAssertEqual(snapshot.map(\.trackID), ["here"])
+        XCTAssertEqual(snapshot.map(\.trackID), [Track.libraryID(present.id), "here"],
+                       "a deleted library file and a retired id aren't indexed")
     }
 
     // MARK: - Delta

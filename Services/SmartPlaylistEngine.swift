@@ -18,19 +18,20 @@ enum SmartPlaylistEngine {
 
     // MARK: - Candidate assembly
 
-    /// Flattens the three library surfaces into candidates. `fileURL` resolves
-    /// a local track's on-disk file (injected so this stays pure and the
-    /// container-relative path logic stays in `LocalLibraryManager`).
+    /// Flattens the three library surfaces into candidates. A favorited
+    /// library track takes its file name (for the quality badge and rules)
+    /// from the library entry it refers to.
     static func candidates(
         localTracks: [LocalTrack],
-        fileURL: (LocalTrack) -> URL,
         downloads: [DownloadRecord],
         favorites: [Track]
     ) -> [SmartCandidate] {
+        let localByTrackID = Dictionary(localTracks.map { (Track.libraryID($0.id), $0) },
+                                        uniquingKeysWith: { first, _ in first })
         var out: [SmartCandidate] = []
         for lt in localTracks where !lt.isMissing {
             out.append(SmartCandidate(
-                track: lt.asPlayerTrack(fileURL: fileURL(lt)),
+                track: lt.asTrack,
                 source: .localFile,
                 addedAt: lt.importedAt,
                 fileName: lt.fileName,
@@ -53,7 +54,7 @@ enum SmartPlaylistEngine {
                 track: fav,
                 source: .favorite,
                 addedAt: nil,
-                fileName: fav.localFileURL?.lastPathComponent,
+                fileName: localByTrackID[fav.id]?.fileName,
                 durationSeconds: fav.duration,
                 album: fav.album
             ))

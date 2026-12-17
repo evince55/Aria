@@ -84,8 +84,7 @@ final class DownloadManagerTests: XCTestCase {
     func test_downloadGuardsLocalAndBadID() async {
         wireHappyPath()
         let m = makeManager()
-        await m.download(Track(id: "local:x", title: "L", artist: "A",
-                               localFileURL: URL(fileURLWithPath: "/tmp/x.mp3")))
+        await m.download(LocalTrack.fixture().asTrack)
         await m.download(Track(id: "short", title: "B", artist: "A"))  // not an 11-char id
         XCTAssertTrue(m.records.isEmpty)
     }

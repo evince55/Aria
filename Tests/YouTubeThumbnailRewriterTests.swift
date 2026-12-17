@@ -55,7 +55,7 @@ final class TrackAlbumCodableTests: XCTestCase {
         XCTAssertNil(back.album)
     }
 
-    func test_asPlayerTrackCarriesDurationAndAlbum() {
+    func test_asTrackCarriesDurationAndAlbum() {
         let local = LocalTrack(
             id: UUID(),
             title: "Song",
@@ -67,7 +67,7 @@ final class TrackAlbumCodableTests: XCTestCase {
             durationSeconds: 215,
             album: "The Album"
         )
-        let track = local.asPlayerTrack(fileURL: URL(fileURLWithPath: "/tmp/x.mp3"))
+        let track = local.asTrack
         XCTAssertEqual(track.duration, 215)
         XCTAssertEqual(track.album, "The Album")
     }

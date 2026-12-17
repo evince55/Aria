@@ -271,7 +271,7 @@ final class LibrarySearchManager: ObservableObject {
         var map: [String: Track] = [:]
         if let localLibrary {
             for local in localLibrary.tracks where !local.isMissing {
-                let track = local.asPlayerTrack(fileURL: localLibrary.fileURL(for: local))
+                let track = local.asTrack
                 map[track.id] = track
             }
         }
