@@ -162,7 +162,20 @@ final class LocalLibraryManager: ObservableObject {
     ///   keeping only the file name; the next save rewrites in the new shape.
     static let schemaVersion = 2
 
-    @Published private(set) var tracks: [LocalTrack] = []
+    @Published private(set) var tracks: [LocalTrack] = [] {
+        didSet { idIndex = nil }
+    }
+    /// `id → index in tracks`, rebuilt lazily on the first lookup after a
+    /// change, so bulk edits (artwork repair, cover backfill) stay O(n).
+    private var idIndex: [UUID: Int]?
+
+    func localTrack(withID id: UUID) -> LocalTrack? {
+        if idIndex == nil {
+            idIndex = Dictionary(tracks.enumerated().map { ($1.id, $0) },
+                                 uniquingKeysWith: { first, _ in first })
+        }
+        return idIndex?[id].map { tracks[$0] }
+    }
 
     private let store: KeyValueStore
     private let libraryDirectory: URL
@@ -876,3 +889,5 @@ final class LocalLibraryManager: ObservableObject {
         tracks = saved
     }
 }
+
+extension LocalLibraryManager: LibraryCatalog {}
