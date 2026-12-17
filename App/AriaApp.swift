@@ -35,11 +35,9 @@ struct AriaApp: App {
         }
         let settings = SettingsManager()
         let eq = EQController(store: JSONFileStore(filename: "eq_settings.json"))
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let libraryDir = docs.appendingPathComponent("AriaLibrary", isDirectory: true)
         let libraryManager = LocalLibraryManager(
             store: JSONFileStore(filename: "local_library.json"),
-            libraryDirectory: libraryDir
+            libraryDirectory: AppPaths.libraryDirectory
         )
         _themeManager = StateObject(wrappedValue: ThemeManager(settings: settings))
         _settingsManager = StateObject(wrappedValue: settings)
