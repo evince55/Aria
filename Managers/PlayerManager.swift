@@ -173,19 +173,6 @@ final class PlayerManager: NSObject, ObservableObject {
 
     // MARK: - Init / deinit
 
-    override init() {
-        let session = Self.defaultURLSession()
-        self.urlSession = session
-        self.prefetcher = StreamPrefetcher(resolver: Self.makeResolver(session: session, snapshot: .current))
-        self.radioService = RadioService(session: session)
-        self.eq = EQController()
-        self.playbackStore = JSONFileStore(filename: "playback_state.json")
-        super.init()
-        nowPlaying = NowPlayingService(player: self, urlSession: session)
-        avPlayerPath = AVPlayerPath(player: self)
-        commonInit()
-    }
-
     /// Designated initialiser for tests and alternative configurations.
     /// `playbackStore` defaults to an in-memory store so tests are isolated from
     /// the real Documents directory; the live app injects a file-backed store.
@@ -410,9 +397,8 @@ final class PlayerManager: NSObject, ObservableObject {
         fetchStreamURL(for: track.id, generation: gen)
     }
 
-    /// Plays a local file. Honors the current EQ setting: EQ on routes
-    /// through the engine path (no download needed), EQ off goes
-    /// straight to the AVPlayer path.
+    /// Plays a file already on disk (an import or a download) through the
+    /// same AVPlayer path as streams; EQ, when on, is applied by its tap.
     private func playLocal(track: Track, fileURL: URL) {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             self.currentTrack = track
@@ -425,7 +411,6 @@ final class PlayerManager: NSObject, ObservableObject {
         playGeneration += 1
         let gen = playGeneration
         log.notice("play local track=\(track.id, privacy: .public) gen=\(gen) eq=\(self.eq.isEnabled, privacy: .public) hasArtwork=\(track.thumbnailURL != nil, privacy: .public)")
-        _ = gen  // reserved for future generation-based cancellation
         nowPlaying.activateAudioSession()
 
         currentTrack = track
@@ -930,10 +915,9 @@ final class PlayerManager: NSObject, ObservableObject {
         Task { [prefetcher] in await prefetcher?.prefetch(ids) }
     }
 
-    /// Best-effort, fire-and-forget ping to `/api/health` to wake a sleeping
-    /// Render free-tier instance before the user's first real request, so the
-    /// cold start (~30–60 s) doesn't fail or stall first play/search. Result is
-    /// ignored.
+    /// Best-effort, fire-and-forget ping to `/api/health` at launch, so the
+    /// server's first real request doesn't pay its connection setup. The
+    /// result is ignored.
     func warmUpBackend() {
         guard let url = URL(string: "\(Self.backendURL)/api/health") else { return }
         let session = urlSession

@@ -28,8 +28,8 @@ from Xcode fails signing until you change them.
 ## Architecture
 
 ```
-AriaApp
-  └─ AppEnvironment (typed env keys)
+AriaApp  (owns each manager as a @StateObject; injects via .environmentObject)
+  └─ AppPaths (every on-disk directory)
        ├─ PlayerManager       (playback state; AVPlayer + engine paths)
        │    ├─ NowPlayingService
        │    ├─ EQController (+ EqualizerState debounce bridge)
