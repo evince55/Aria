@@ -173,19 +173,6 @@ final class PlayerManager: NSObject, ObservableObject {
 
     // MARK: - Init / deinit
 
-    override init() {
-        let session = Self.defaultURLSession()
-        self.urlSession = session
-        self.prefetcher = StreamPrefetcher(resolver: Self.makeResolver(session: session, snapshot: .current))
-        self.radioService = RadioService(session: session)
-        self.eq = EQController()
-        self.playbackStore = JSONFileStore(filename: "playback_state.json")
-        super.init()
-        nowPlaying = NowPlayingService(player: self, urlSession: session)
-        avPlayerPath = AVPlayerPath(player: self)
-        commonInit()
-    }
-
     /// Designated initialiser for tests and alternative configurations.
     /// `playbackStore` defaults to an in-memory store so tests are isolated from
     /// the real Documents directory; the live app injects a file-backed store.
@@ -195,7 +182,7 @@ final class PlayerManager: NSObject, ObservableObject {
         playbackStore: KeyValueStore = InMemoryKeyValueStore()
     ) {
         self.urlSession = urlSession
-        self.prefetcher = StreamPrefetcher(resolver: Self.makeResolver(session: urlSession, snapshot: .current))
+        self.prefetcher = StreamPrefetcher(resolver: StreamResolver(session: urlSession))
         self.radioService = RadioService(session: urlSession)
         self.eq = eq
         self.playbackStore = playbackStore
@@ -207,26 +194,12 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     /// Rebuilds the backend-facing services after the server URL / API key
-    /// changed in Settings, so the next resolve/radio call hits the new host.
-    /// (They capture `Self.backendURL` at construction; the currently playing
-    /// item keeps its already-resolved stream URL.)
-    /// Callers with a `SettingsManager` pass its live snapshot; the default
-    /// re-reads `UserDefaults` + Keychain. Held so later resolves use the same
-    /// configuration without going back to the Keychain each time.
-    func reconfigureBackend(_ snapshot: BackendConfig.Snapshot = .current) {
-        prefetcher = StreamPrefetcher(resolver: Self.makeResolver(session: urlSession, snapshot: snapshot))
+    /// changed in Settings, so the next resolve/radio call hits the new host
+    /// and no cached resolve from the old host is reused. The currently
+    /// playing item keeps its already-resolved stream URL.
+    func reconfigureBackend() {
+        prefetcher = StreamPrefetcher(resolver: StreamResolver(session: urlSession))
         radioService = RadioService(session: urlSession)
-    }
-
-    /// Picks the resolver for the configured server kind. Subsonic streams
-    /// resolve to a deterministic URL with no round-trip; the Aria backend
-    /// resolves through /api/resolve. Falls back to the Aria resolver when a
-    /// Subsonic server is selected but not yet credentialed, so playback of
-    /// already-downloaded tracks keeps working.
-    private static func makeResolver(session: URLSessionProtocol,
-                                     snapshot: BackendConfig.Snapshot) -> StreamResolving {
-        BackendConfig.makeClient(session: session, from: snapshot)?.resolver
-            ?? StreamResolver(session: session)
     }
 
     /// Shared init tail: registers audio-session observers, wires the debounced
@@ -246,28 +219,6 @@ final class PlayerManager: NSObject, ObservableObject {
         restorePlaybackState()
     }
 
-    /// The one production session views build backend clients against.
-    ///
-    /// Views must use this rather than calling `defaultURLSession()`: that
-    /// factory builds a delegate-backed `URLSession`, which retains itself
-    /// until invalidated, and SwiftUI re-creates view structs on every parent
-    /// render — so a per-view session would pile up sessions indefinitely.
-    static let sharedURLSession: URLSessionProtocol = defaultURLSession()
-
-    /// Shared production session factory. Internal (not private) so views that
-    /// build a backend client — SearchView — use the same configuration.
-    static func defaultURLSession() -> URLSessionProtocol {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 60
-        config.urlCache = URLCache.shared
-        let session = URLSession(
-            configuration: config,
-            delegate: TLSPinningDelegate(),
-            delegateQueue: nil
-        )
-        return URLSessionAdapter(session: session)
-    }
 
     deinit {
         // flush() is a no-op in deinit (its [weak self] is already nil); save direct.
@@ -410,9 +361,8 @@ final class PlayerManager: NSObject, ObservableObject {
         fetchStreamURL(for: track.id, generation: gen)
     }
 
-    /// Plays a local file. Honors the current EQ setting: EQ on routes
-    /// through the engine path (no download needed), EQ off goes
-    /// straight to the AVPlayer path.
+    /// Plays a file already on disk (an import or a download) through the
+    /// same AVPlayer path as streams; EQ, when on, is applied by its tap.
     private func playLocal(track: Track, fileURL: URL) {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             self.currentTrack = track
@@ -425,7 +375,6 @@ final class PlayerManager: NSObject, ObservableObject {
         playGeneration += 1
         let gen = playGeneration
         log.notice("play local track=\(track.id, privacy: .public) gen=\(gen) eq=\(self.eq.isEnabled, privacy: .public) hasArtwork=\(track.thumbnailURL != nil, privacy: .public)")
-        _ = gen  // reserved for future generation-based cancellation
         nowPlaying.activateAudioSession()
 
         currentTrack = track
@@ -930,10 +879,9 @@ final class PlayerManager: NSObject, ObservableObject {
         Task { [prefetcher] in await prefetcher?.prefetch(ids) }
     }
 
-    /// Best-effort, fire-and-forget ping to `/api/health` to wake a sleeping
-    /// Render free-tier instance before the user's first real request, so the
-    /// cold start (~30–60 s) doesn't fail or stall first play/search. Result is
-    /// ignored.
+    /// Best-effort, fire-and-forget ping to `/api/health` at launch, so the
+    /// server's first real request doesn't pay its connection setup. The
+    /// result is ignored.
     func warmUpBackend() {
         guard let url = URL(string: "\(Self.backendURL)/api/health") else { return }
         let session = urlSession

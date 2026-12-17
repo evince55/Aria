@@ -42,7 +42,7 @@ I wanted an iPhone music player that plays my own files well, has a serious equa
 - **Local library:** import FLAC, ALAC, MP3, AAC, AIFF and WAV files from the Files app.
 - **Equalizer:** 10-band parametric EQ, with presets and AutoEQ headphone profiles.
 - **Playlists:** smart playlists, M3U import and export, and bulk folder import.
-- **Your own server:** connect to Navidrome, another Subsonic server, or the Aria server.
+- **Your own server:** connect to an Aria server you run yourself.
 - **Offline downloads:** save tracks from the Aria server to your phone.
 - **Ask Your Library:** search your library in plain language (needs the Aria server).
 - **Free:** every feature is included, with no purchases or subscription.
@@ -102,7 +102,6 @@ Before letting anyone else run the server, I audited it and fixed four bugs: an 
 
 **Next steps.**
 - Publish Aria on the App Store, so people don't need Xcode to install it.
-- Add offline downloads for Subsonic servers.
 - Get feedback from real users on the App Store beyond my friends.
 
 **Get involved.** Try it, open an issue, or send a pull request. You can reach me on [LinkedIn](https://linkedin.com/in/eugenevincent) or through [chai-homelab.com](https://chai-homelab.com/contact). Thanks for reading!
@@ -136,12 +135,8 @@ Open **Library**, tap **Import** and choose your files. No server is needed.
 
 ## Connect a server
 
-Go to **More → Backend** and choose a server type:
-
-| Server | Enter | Notes |
-|---|---|---|
-| **Subsonic** (Navidrome, Airsonic, Gonic) | URL, username, password | Offline downloads aren't supported yet |
-| **Aria** | URL, API key | [Run your own](docs/SELF-HOSTING.md) |
+Go to **More → Backend** and enter your Aria server's URL and API key.
+To run one, see [Self-hosting](docs/SELF-HOSTING.md).
 
 **Use an `https://` address.** Builds from `make install` may refuse plain `http://`.
 To reach a private server, such as one on Tailscale, your phone must also be on that

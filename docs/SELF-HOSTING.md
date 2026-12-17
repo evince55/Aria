@@ -3,9 +3,6 @@
 This runs the Aria backend in Docker and gives it a public HTTPS address through a
 Cloudflare Tunnel. You don't need to open any ports on your router.
 
-To use a Navidrome or other Subsonic server instead, you don't need this page. See
-[Connect a server](../README.md#connect-a-server).
-
 ## What you need
 
 - **A computer at home that stays on.** It needs [Docker](https://docs.docker.com/get-docker/)

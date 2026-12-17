@@ -7,8 +7,7 @@ import SwiftUI
 /// gating rules on that manager).
 ///
 /// The raw values are user-facing segment labels, so they name neither the
-/// backend nor its upstream source — the same picker serves Aria's backend and
-/// a Subsonic server.
+/// backend nor its upstream source.
 enum SearchScope: String, CaseIterable {
     case catalog = "Catalog"
     case library = "Library"
@@ -44,27 +43,14 @@ struct SearchView: View {
     @State private var isLoadingMore = false
     private let pageSize = 25
 
-    /// Resolved from `BackendConfig` so the same view drives the Aria backend
-    /// or a Subsonic server without knowing which.
-    ///
-    /// Computed per search, never captured at `init`: the user can switch
-    /// server type or finish entering Subsonic credentials while this view is
-    /// alive, and a stored client would keep querying the old backend — the
-    /// symptom is a 404 from `/api/search` against a Subsonic host.
+    /// Built from the *live* typed URL, so a URL edited in Settings while this
+    /// view is alive is used by the very next search.
     private var searchService: MusicSearching {
-        BackendConfig.makeClient(session: PlayerManager.sharedURLSession,
-                                 from: settingsManager.backendSnapshot)?.search
-            ?? YouTubeSearchService(backendURL: settingsManager.resolvedBaseURL)
+        YouTubeSearchService(backendURL: settingsManager.resolvedBaseURL)
     }
     private var tokens: DesignTokens { themeManager.tokens }
 
-    /// "videos" is a YouTube-ism and is simply wrong against a Subsonic
-    /// library, which indexes songs/artists/albums.
-    private var remoteSearchPrompt: String {
-        settingsManager.serverKind == .subsonic
-            ? "Songs, artists, albums"
-            : "Songs, artists, videos"
-    }
+    private var remoteSearchPrompt: String { "Songs, artists, videos" }
 
     var body: some View {
         NavigationStack {

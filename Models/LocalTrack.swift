@@ -115,20 +115,6 @@ struct LocalTrack: Identifiable, Codable, Hashable {
 
     // MARK: - Artwork resolution
 
-    /// The standard imported-library artwork directory, resolved against
-    /// the *current* app Data container. Mirrors how `AriaApp` /
-    /// `AppEnvironment` build the library directory
-    /// (`<Documents>/AriaLibrary/artwork`). Because it's re-derived at
-    /// access time, it stays valid across container UUID changes.
-    private static var defaultArtworkDirectory: URL? {
-        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        return docs
-            .appendingPathComponent("AriaLibrary", isDirectory: true)
-            .appendingPathComponent("artwork", isDirectory: true)
-    }
-
     /// The absolute artwork URL resolved against the current container, or
     /// `nil` if the track has no artwork. Resolved at access time (never
     /// persisted) so it survives reinstall / dev-rebuild container changes.
@@ -136,11 +122,8 @@ struct LocalTrack: Identifiable, Codable, Hashable {
     /// This keeps the existing `track.artworkURL` read sites working
     /// unchanged while fixing the stale-absolute-path bug under the hood.
     var artworkURL: URL? {
-        guard let artworkFileName, !artworkFileName.isEmpty,
-              let dir = Self.defaultArtworkDirectory else {
-            return nil
-        }
-        return dir.appendingPathComponent(artworkFileName)
+        guard let artworkFileName, !artworkFileName.isEmpty else { return nil }
+        return AppPaths.artworkDirectory.appendingPathComponent(artworkFileName)
     }
 
     /// Converts this library entry to a `Track` suitable for playback

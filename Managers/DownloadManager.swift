@@ -57,8 +57,7 @@ final class DownloadManager: ObservableObject {
         resolveAPIKey: @escaping () -> String? = { BackendConfig.apiKey }
     ) {
         self.store = store
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        self.downloadsDir = downloadsDirectory ?? docs.appendingPathComponent("Downloads", isDirectory: true)
+        self.downloadsDir = downloadsDirectory ?? AppPaths.downloadsDirectory
         self.urlSession = urlSession
         self.resolveBackendURL = resolveBackendURL
         self.resolveAPIKey = resolveAPIKey

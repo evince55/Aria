@@ -34,12 +34,8 @@ final class JSONFileStore: KeyValueStore {
         self.url = url
     }
 
-    convenience init(
-        filename: String,
-        in directory: FileManager.SearchPathDirectory = .documentDirectory
-    ) {
-        let dir = FileManager.default.urls(for: directory, in: .userDomainMask)[0]
-        self.init(url: dir.appendingPathComponent(filename))
+    convenience init(filename: String, directory: URL = AppPaths.dataDirectory) {
+        self.init(url: directory.appendingPathComponent(filename))
     }
 
     func load() -> Data? {

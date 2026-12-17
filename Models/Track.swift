@@ -91,8 +91,7 @@ struct Track: Identifiable, Codable, Hashable {
     /// What Share puts on the pasteboard. Always text, never a URL.
     ///
     /// There is no link a recipient could open: a local file has no address, a
-    /// Subsonic track lives on a private server (and its stream URL carries an
-    /// auth token, which must never be shared), and the app doesn't hand out
+    /// streamed track's URL is a short-lived signed link, and the app doesn't hand out
     /// links to any upstream catalogue. Sharing the song's name is the only
     /// thing that's correct for every source.
     var shareText: String { "\(title) — \(artist)" }

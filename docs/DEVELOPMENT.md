@@ -28,8 +28,8 @@ from Xcode fails signing until you change them.
 ## Architecture
 
 ```
-AriaApp
-  └─ AppEnvironment (typed env keys)
+AriaApp  (owns each manager as a @StateObject; injects via .environmentObject)
+  └─ AppPaths (every on-disk directory)
        ├─ PlayerManager       (playback state; AVPlayer + engine paths)
        │    ├─ NowPlayingService
        │    ├─ EQController (+ EqualizerState debounce bridge)
@@ -80,11 +80,9 @@ server at all** and runs as a local-files-only player — the Search tab
 hides until you configure one. It cannot phone home to anyone else's
 backend.
 
-`BackendConfig.serverKind` picks the protocol: `aria` for the yt-dlp
-backend in [`backend/`](backend/), `subsonic` for any Subsonic-compatible
-server. Subsonic additionally needs a username and password; the password
-is held in the Keychain, never `UserDefaults`, and is never transmitted
-(Aria sends a salted MD5 token).
+The app speaks one protocol: the yt-dlp backend in [`backend/`](backend/).
+Subsonic support was removed; `LegacySubsonicCleanup` clears what it left
+on a device (settings and the Keychain password) once, at launch.
 
 ## Testing against your own server
 
