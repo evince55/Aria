@@ -6,6 +6,8 @@ struct FavoritesView: View {
     @EnvironmentObject private var recentlyPlayedManager: RecentlyPlayedManager
     @EnvironmentObject private var playlistsManager: PlaylistsManager
     @EnvironmentObject private var themeManager: ThemeManager
+    /// Observed so rows re-dim when a library file is deleted or restored.
+    @EnvironmentObject private var localLibraryManager: LocalLibraryManager
 
     @State private var addToPlaylistTrack: Track?
 
@@ -146,7 +148,7 @@ struct FavoritesView: View {
                 recentlyPlayedManager.trackPlayed(track)
             } label: {
                 HStack(spacing: DS.Spacing.sm) {
-                    TrackThumbnail(url: track.thumbnailURL, size: 48, cornerRadius: DS.Radius.sm, tokens: tokens)
+                    TrackThumbnail(track: track, size: 48, cornerRadius: DS.Radius.sm, tokens: tokens)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(track.title)
                             .font(DS.Typography.bodyEm)
@@ -171,6 +173,7 @@ struct FavoritesView: View {
 
             trackMenu(track)
         }
+        .opacity(playerManager.availability(of: track) == .available ? 1 : 0.55)
         .addToQueueGesture(playerManager: playerManager, track: track)
         .trackRowAccessibility(
             title: track.title, artist: track.artist,

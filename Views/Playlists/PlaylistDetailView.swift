@@ -115,7 +115,7 @@ struct PlaylistDetailView: View {
     private var heroHeader: some View {
         VStack(spacing: DS.Spacing.md) {
             Group {
-                if let url = currentPlaylist.previewThumbnailURL {
+                if let url = TrackArtwork.url(for: currentPlaylist.tracks.last, library: localLibraryManager) {
                     AsyncCachedImage(url: url, cornerRadius: DS.Radius.lg, targetSize: 180) {
                         ArtworkPlaceholder(tokens: tokens, cornerRadius: DS.Radius.lg)
                     }
@@ -241,7 +241,7 @@ struct PlaylistDetailView: View {
                 } label: {
                     HStack(spacing: DS.Spacing.sm) {
                         NowPlayingLeadingBar(isCurrent: playerManager.currentTrack?.id == track.id, accent: tokens.accent)
-                        TrackThumbnail(url: track.thumbnailURL, size: 48, cornerRadius: DS.Radius.sm, tokens: tokens)
+                        TrackThumbnail(track: track, size: 48, cornerRadius: DS.Radius.sm, tokens: tokens)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(track.title)
                                 .font(DS.Typography.bodyEm)
@@ -263,6 +263,7 @@ struct PlaylistDetailView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .opacity(playerManager.availability(of: track) == .available ? 1 : 0.55)
                 .addToQueueGesture(playerManager: playerManager, track: track)
                 .trackRowAccessibility(
                     title: track.title, artist: track.artist,
