@@ -130,17 +130,25 @@ struct PlayableItem {
 
 enum TrackAvailability { case available, missing, unsupported }
 
-@MainActor protocol PlaybackSource {
-    func availability(of track: Track) -> TrackAvailability   // fast, no I/O beyond a stat
+@MainActor protocol PlaybackSource: AnyObject {
+    func availability(of track: Track) -> TrackAvailability   // no I/O: reads the catalog
     func artworkURL(for track: Track) -> URL?
-    func resolve(_ track: Track, fresh: Bool) async throws -> PlayableItem
-    func prefetch(_ tracks: [Track])                           // default: nothing
+    func immediateItem(for track: Track) -> PlayableItem?      // files on disk: no waiting
 }
 ```
 
-- `LibraryPlaybackSource` handles `.library`. It looks the UUID up in `LocalLibraryManager` and
-  returns the current-container file URL. Missing files report `.missing`; unknown UUIDs report
-  `.unsupported`.
+`.unsupported` means "not my kind of track"; `.missing` means "mine, but not playable now".
+
+Files on disk resolve synchronously, which keeps today's synchronous local-play behaviour (and
+its tests) intact. R3 adds `func resolve(_:fresh:) async throws -> PlayableItem` for streams, with
+a default that returns `immediateItem`.
+
+- `LibraryPlaybackSource` handles `.library` through a small `LibraryCatalog` protocol, which
+  `LocalLibraryManager` conforms to:
+  - It looks the UUID up and returns the current-container file URL.
+  - An unknown UUID, or a track flagged `isMissing` by the library's launch audit, reports
+    `.missing`.
+  - The player still checks that the file exists right before playing, as it does today.
 - `PlaybackSources` holds an ordered list and asks each one in turn. The first source whose
   availability isn't `.unsupported` answers.
 - In R2, `.stream` tracks keep today's code path inside `PlayerManager`. R3 moves them behind the
