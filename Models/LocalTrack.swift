@@ -136,6 +136,13 @@ struct LocalTrack: Identifiable, Codable, Hashable {
     /// (resolved against an injected library directory) may pass it
     /// explicitly. Existing call sites that omit the parameter keep
     /// working and now get a valid current-container artwork URL.
+    /// The saved form of this library entry: identity and display fields
+    /// only. Playback and artwork are looked up from the library.
+    var asTrack: Track {
+        Track(id: Track.libraryID(id), title: title, artist: artist ?? "This Device",
+              thumbnailURL: nil, duration: durationSeconds, album: album)
+    }
+
     func asPlayerTrack(fileURL: URL, artworkURL: URL? = nil) -> Track {
         Track(
             id: "local:\(id.uuidString)",

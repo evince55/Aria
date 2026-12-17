@@ -77,15 +77,19 @@ final class PlayerManagerTests: XCTestCase {
 
     private var mockSession: MockURLSession!
     private var player: PlayerManager!
+    private var catalog: StubLibraryCatalog!
 
     override func setUp() {
         super.setUp()
         mockSession = MockURLSession()
-        player = PlayerManager(urlSession: mockSession)
+        catalog = StubLibraryCatalog()
+        player = PlayerManager(urlSession: mockSession,
+                               sources: PlaybackSources([LibraryPlaybackSource(catalog: catalog)]))
     }
 
     override func tearDown() {
         player = nil
+        catalog = nil
         mockSession = nil
         super.tearDown()
     }
@@ -364,7 +368,8 @@ final class PlayerManagerTests: XCTestCase {
         )
         defer { try? FileManager.default.removeItem(at: url) }
 
-        player.play(localTrack: local, fileURL: url)
+        catalog.add(local, at: url)
+        player.play(localTrack: local)
 
         XCTAssertEqual(player.currentTrack?.title, "Local Song")
         XCTAssertEqual(player.currentTrack?.artist, "Local Artist")
@@ -391,7 +396,8 @@ final class PlayerManagerTests: XCTestCase {
 
         // Track requests before and after.
         let before = mockSession.recordedRequests.count
-        player.play(localTrack: local, fileURL: url)
+        catalog.add(local, at: url)
+        player.play(localTrack: local)
         try? await Task.sleep(nanoseconds: 100_000_000)
 
         // No new backend / stream resolution requests should be made
@@ -400,21 +406,17 @@ final class PlayerManagerTests: XCTestCase {
                        "local file playback should not hit the backend")
     }
 
-    func test_play_trackWithLocalFileURL_routesToLocalPath() async {
-        // A Track with localFileURL set must play through the local
-        // path (no backend fetch) even when called via the public
-        // play(track:) entry point.
+    func test_play_libraryTrack_routesToLocalPath() async {
+        // A saved library Track must play through the local path (no
+        // backend fetch) even when called via the public play(track:)
+        // entry point.
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("local_\(UUID().uuidString).mp3")
         try? Data(repeating: 0, count: 100).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
-        let track = Track(
-            id: "local:\(UUID().uuidString)",
-            title: "From Playlist",
-            artist: "Local",
-            thumbnailURL: nil,
-            localFileURL: url
-        )
+        let local = LocalTrack.fixture(title: "From Playlist", fileName: url.lastPathComponent)
+        catalog.add(local, at: url)
+        let track = local.asTrack
         let before = mockSession.recordedRequests.count
         player.play(track)
         // Assert currentStreamURL synchronously, before the AVPlayer KVO
@@ -423,7 +425,7 @@ final class PlayerManagerTests: XCTestCase {
         XCTAssertEqual(player.currentStreamURL, url)
         try? await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertEqual(mockSession.recordedRequests.count, before,
-                       "Track with localFileURL should not trigger any network request")
+                       "a library track should not trigger any network request")
         XCTAssertEqual(player.currentTrack?.id, track.id)
     }
 
@@ -463,7 +465,8 @@ final class PlayerManagerTests: XCTestCase {
         // Start with EQ off so the local file plays via AVPlayer.
         XCTAssertFalse(player.eq.isEnabled)
         let beforePlay = mockSession.recordedRequests.count
-        player.play(localTrack: local, fileURL: url)
+        catalog.add(local, at: url)
+        player.play(localTrack: local)
         try? await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertEqual(mockSession.recordedRequests.count, beforePlay,
                        "initial local playback with EQ off should not hit the backend")

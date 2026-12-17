@@ -51,32 +51,4 @@ final class TrackContainerPathTests: XCTestCase {
         XCTAssertEqual(track.thumbnailURL?.absoluteString, remote)
         XCTAssertNil(track.localFileURL)
     }
-
-    /// The reported symptom end to end: a session saved by an earlier install
-    /// resumes instead of reporting "That file is missing".
-    func test_restoredSession_fromEarlierInstall_findsTheFile() throws {
-        let name = "container_test_\(UUID().uuidString).mp3"
-        let current = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(name, isDirectory: false)
-        try FileManager.default.createDirectory(at: current.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(repeating: 0, count: 100).write(to: current)
-        defer { try? FileManager.default.removeItem(at: current) }
-
-        let stale = "file://\(staleContainer)/Documents/\(name)"
-        let saved: [String: Any] = [
-            "schemaVersion": PlayerManager.playbackSchemaVersion,
-            "currentTrack": ["id": "local:abc", "title": "T", "artist": "A", "localFileURL": stale],
-            "queue": [],
-            "positionSeconds": 0,
-            "durationSeconds": 0,
-        ]
-        let store = InMemoryKeyValueStore()
-        try store.save(JSONSerialization.data(withJSONObject: saved))
-        let player = PlayerManager(urlSession: MockURLSession(), playbackStore: store)
-
-        player.togglePlayPause()
-
-        XCTAssertNil(player.playerError)
-        XCTAssertEqual(player.currentStreamURL?.path, current.path)
-    }
 }

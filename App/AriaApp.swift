@@ -47,7 +47,8 @@ struct AriaApp: App {
         _playerManager = StateObject(wrappedValue: PlayerManager(
             urlSession: Self.makeProductionSession(),
             eq: eq,
-            playbackStore: JSONFileStore(filename: "playback_state.json")
+            playbackStore: JSONFileStore(filename: "playback_state.json"),
+            sources: PlaybackSources([LibraryPlaybackSource(catalog: libraryManager)])
         ))
     }
 

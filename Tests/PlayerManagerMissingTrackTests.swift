@@ -5,15 +5,19 @@ import XCTest
 final class PlayerManagerMissingTrackTests: XCTestCase {
     private var mockSession: MockURLSession!
     private var player: PlayerManager!
+    private var catalog: StubLibraryCatalog!
 
     override func setUp() {
         super.setUp()
         mockSession = MockURLSession()
-        player = PlayerManager(urlSession: mockSession)
+        catalog = StubLibraryCatalog()
+        player = PlayerManager(urlSession: mockSession,
+                               sources: PlaybackSources([LibraryPlaybackSource(catalog: catalog)]))
     }
 
     override func tearDown() {
         player = nil
+        catalog = nil
         mockSession = nil
         super.tearDown()
     }
@@ -33,6 +37,8 @@ final class PlayerManagerMissingTrackTests: XCTestCase {
             fileSizeBytes: 100, durationSeconds: 30,
             isMissing: true
         )
+        catalog.add(presentLocal, at: presentURL)
+        catalog.add(missingLocal, at: FileManager.default.temporaryDirectory.appendingPathComponent("nope.mp3"))
         let presentTrack = presentLocal.asPlayerTrack(fileURL: presentURL)
         let missingTrack = missingLocal.asPlayerTrack(
             fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("nope.mp3")
@@ -133,6 +139,7 @@ final class PlayerManagerMissingTrackTests: XCTestCase {
             p3.id: presentURL3,
             m2.id: missingURL2
         ]
+        for local in library { catalog.add(local, at: urls[local.id]!) }
         let playable = library
             .filter { !$0.isMissing }
             .map { local in
@@ -218,7 +225,8 @@ final class PlayerManagerMissingTrackTests: XCTestCase {
             isMissing: true
         )
 
-        player.play(localTrack: local, fileURL: url)
+        catalog.add(local, at: url)
+        player.play(localTrack: local)
 
         XCTAssertEqual(player.playerError, .trackMissing(trackID: "local:\(local.id.uuidString)"))
         XCTAssertEqual(player.playbackState, .ended)
