@@ -429,15 +429,15 @@ final class PlayerManagerTests: XCTestCase {
         XCTAssertEqual(player.currentTrack?.id, track.id)
     }
 
-    func test_play_trackWithoutLocalFileURL_stillGoesToBackend() async {
-        // Sanity: a remote Track with no localFileURL still hits the
-        // backend. Refactor must not have changed the streamed path.
+    func test_play_streamedTrack_stillGoesToBackend() async {
+        // Sanity: a streamed Track still hits the backend. Refactor must
+        // not have changed the streamed path.
         let json = #"{"url":"/api/stream/abc.m4a","cached":false}"#
         let data = json.data(using: .utf8)!
         let response = HTTPURLResponse(url: URL(string: "http://x")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
         mockSession.dataFromHandler = { _ in (data, response) }
 
-        let track = Track(id: "yt-abc", title: "YouTube", artist: "Y", thumbnailURL: nil, localFileURL: nil)
+        let track = Track(id: "yt-abc", title: "YouTube", artist: "Y", thumbnailURL: nil)
         player.play(track)
         try? await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertTrue(mockSession.recordedRequests.contains(where: { $0.url.absoluteString.contains("video_id=yt-abc") }))
@@ -535,9 +535,9 @@ final class PlayerManagerTests: XCTestCase {
     }
 
     func test_playSlice_startsAtIndexAndQueuesRemainder() {
-        let a = Track(id: "a", title: "A", artist: "x", thumbnailURL: nil, localFileURL: nil)
-        let b = Track(id: "b", title: "B", artist: "x", thumbnailURL: nil, localFileURL: nil)
-        let c = Track(id: "c", title: "C", artist: "x", thumbnailURL: nil, localFileURL: nil)
+        let a = Track(id: "a", title: "A", artist: "x", thumbnailURL: nil)
+        let b = Track(id: "b", title: "B", artist: "x", thumbnailURL: nil)
+        let c = Track(id: "c", title: "C", artist: "x", thumbnailURL: nil)
         player.playSlice([a, b, c], startIndex: 1)
         XCTAssertEqual(player.currentTrack?.id, "b")
         XCTAssertEqual(player.queue.map(\.id), ["c"])
@@ -549,7 +549,7 @@ final class PlayerManagerTests: XCTestCase {
     }
 
     func test_playSlice_startIndexClampedToBounds() {
-        let a = Track(id: "a", title: "A", artist: "x", thumbnailURL: nil, localFileURL: nil)
+        let a = Track(id: "a", title: "A", artist: "x", thumbnailURL: nil)
         player.playSlice([a], startIndex: 5)
         XCTAssertEqual(player.currentTrack?.id, "a")
         XCTAssertTrue(player.queue.isEmpty)

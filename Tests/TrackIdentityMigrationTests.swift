@@ -78,4 +78,76 @@ final class TrackIdentityMigrationTests: XCTestCase {
         XCTAssertEqual(player.currentTrack?.title, "OK")
         XCTAssertEqual(player.queue.map(\.title), ["Stream"])
     }
+
+    // MARK: - Decoding files written by earlier builds
+
+    /// A favorites file as a pre-R2 build wrote it: a library track with stale
+    /// absolute paths, a streamed track, and a retired Subsonic track.
+    static let legacyFavoritesJSON = """
+    {"schemaVersion":1,"items":[
+     {"id":"local:3F2504E0-4F89-11D3-9A0C-0305E82C3301","title":"Song","artist":"Artist",
+      "thumbnailURL":"file://\(staleContainer)/Documents/AriaLibrary/artwork/3F25.jpg",
+      "localFileURL":"file://\(staleContainer)/Documents/AriaLibrary/3F25.flac",
+      "isMissing":true,"duration":215,"album":"Album"},
+     {"id":"dQw4w9WgXcQ","title":"Streamed","artist":"Artist",
+      "thumbnailURL":"https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg","isMissing":false},
+     {"id":"subsonic:abc123","title":"Old","artist":"Artist",
+      "thumbnailURL":"https://music.example/rest/getCoverArt?id=1","isMissing":false}
+    ]}
+    """
+
+    private func legacyFavorites() throws -> [Track] {
+        let store = InMemoryKeyValueStore()
+        try store.save(Data(Self.legacyFavoritesJSON.utf8))
+        return FavoritesManager(store: store).tracks
+    }
+
+    func test_legacyFavorites_decodeEveryTrack_bySource() throws {
+        let tracks = try legacyFavorites()
+        XCTAssertEqual(tracks.map(\.source), [
+            .library(UUID(uuidString: "3F2504E0-4F89-11D3-9A0C-0305E82C3301")!),
+            .stream("dQw4w9WgXcQ"),
+            .retired,
+        ])
+        XCTAssertEqual(tracks[0].duration, 215)
+        XCTAssertEqual(tracks[0].album, "Album")
+    }
+
+    func test_legacyFavorites_dropFileArtwork_keepRemoteArtwork() throws {
+        let tracks = try legacyFavorites()
+        XCTAssertNil(tracks[0].thumbnailURL, "a file: artwork URL is a stale path")
+        XCTAssertEqual(tracks[1].thumbnailURL?.absoluteString, "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
+    }
+
+    func test_encodedTrack_writesNoPathFields() throws {
+        let data = try JSONEncoder().encode(Track(id: Track.libraryID(UUID()), title: "T", artist: "A"))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(json["localFileURL"])
+        XCTAssertNil(json["isMissing"])
+    }
+
+    func test_everyStore_roundTripsLegacyTracksUnchanged() throws {
+        let legacy = try legacyFavorites()
+
+        let favStore = InMemoryKeyValueStore()
+        let favorites = FavoritesManager(store: favStore)
+        legacy.forEach { favorites.add($0) }
+        favorites.flushPendingWrites()
+        XCTAssertEqual(FavoritesManager(store: favStore).tracks.map(\.id), legacy.map(\.id))
+
+        let listStore = InMemoryKeyValueStore()
+        let playlists = PlaylistsManager(store: listStore)
+        _ = playlists.create(name: "Mixed", tracks: legacy)
+        playlists.flushPendingWrites()
+        XCTAssertEqual(PlaylistsManager(store: listStore).playlists.first?.tracks.map(\.id), legacy.map(\.id))
+
+        let played = InMemoryKeyValueStore()
+        let recents = RecentlyPlayedManager(playedStore: played, addedStore: InMemoryKeyValueStore(),
+                                            statsStore: InMemoryKeyValueStore())
+        legacy.reversed().forEach { recents.trackPlayed($0) }
+        recents.flushPendingWrites()
+        XCTAssertEqual(RecentlyPlayedManager(playedStore: played, addedStore: InMemoryKeyValueStore(),
+                                             statsStore: InMemoryKeyValueStore()).recentlyPlayed.map(\.id),
+                       legacy.map(\.id))
+    }
 }
