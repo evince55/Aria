@@ -6,11 +6,10 @@ final class BackendConfigTests: XCTestCase {
 
     /// Every key `BackendConfig` reads. The test host shares the *app's*
     /// defaults, so anything left behind by a real run of the app in the same
-    /// simulator (or by an earlier test) leaks in — `serverKind` in particular
-    /// now decides `isConfigured`.
+    /// simulator (or by an earlier test) leaks in — an override in particular
+    /// decides `isConfigured`.
     private func clearBackendDefaults() {
-        for key in [BackendConfig.urlOverrideKey, BackendConfig.apiKeyOverrideKey,
-                    BackendConfig.serverKindKey, BackendConfig.subsonicUsernameKey] {
+        for key in [BackendConfig.urlOverrideKey, BackendConfig.apiKeyOverrideKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }
@@ -101,9 +100,6 @@ final class BackendConfigTests: XCTestCase {
         UserDefaults.standard.set("https://override.example", forKey: BackendConfig.urlOverrideKey)
         XCTAssertEqual(BackendConfig.baseURL, "https://override.example")
         XCTAssertEqual(PlayerManager.backendURL, "https://override.example")
-        // setUp cleared serverKind, so this is the .aria default: a URL alone
-        // is enough. (A Subsonic kind would also need credentials.)
-        XCTAssertEqual(BackendConfig.serverKind, .aria)
         XCTAssertTrue(BackendConfig.isConfigured)
     }
 
@@ -119,5 +115,10 @@ final class BackendConfigTests: XCTestCase {
         try XCTSkipIf(!resolved.contains(BackendConfig.placeholderHost),
                       "real backend configured in this environment")
         XCTAssertFalse(BackendConfig.isConfigured)
+    }
+
+    func test_isConfigured_pureForm_dependsOnlyOnTheURL() {
+        XCTAssertTrue(BackendConfig.isConfigured(baseURL: "https://aria.example.com"))
+        XCTAssertFalse(BackendConfig.isConfigured(baseURL: "http://192.0.2.1:8000"))
     }
 }

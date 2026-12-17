@@ -182,7 +182,7 @@ final class PlayerManager: NSObject, ObservableObject {
         playbackStore: KeyValueStore = InMemoryKeyValueStore()
     ) {
         self.urlSession = urlSession
-        self.prefetcher = StreamPrefetcher(resolver: Self.makeResolver(session: urlSession, snapshot: .current))
+        self.prefetcher = StreamPrefetcher(resolver: StreamResolver(session: urlSession))
         self.radioService = RadioService(session: urlSession)
         self.eq = eq
         self.playbackStore = playbackStore
@@ -194,26 +194,12 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     /// Rebuilds the backend-facing services after the server URL / API key
-    /// changed in Settings, so the next resolve/radio call hits the new host.
-    /// (They capture `Self.backendURL` at construction; the currently playing
-    /// item keeps its already-resolved stream URL.)
-    /// Callers with a `SettingsManager` pass its live snapshot; the default
-    /// re-reads `UserDefaults` + Keychain. Held so later resolves use the same
-    /// configuration without going back to the Keychain each time.
-    func reconfigureBackend(_ snapshot: BackendConfig.Snapshot = .current) {
-        prefetcher = StreamPrefetcher(resolver: Self.makeResolver(session: urlSession, snapshot: snapshot))
+    /// changed in Settings, so the next resolve/radio call hits the new host
+    /// and no cached resolve from the old host is reused. The currently
+    /// playing item keeps its already-resolved stream URL.
+    func reconfigureBackend() {
+        prefetcher = StreamPrefetcher(resolver: StreamResolver(session: urlSession))
         radioService = RadioService(session: urlSession)
-    }
-
-    /// Picks the resolver for the configured server kind. Subsonic streams
-    /// resolve to a deterministic URL with no round-trip; the Aria backend
-    /// resolves through /api/resolve. Falls back to the Aria resolver when a
-    /// Subsonic server is selected but not yet credentialed, so playback of
-    /// already-downloaded tracks keeps working.
-    private static func makeResolver(session: URLSessionProtocol,
-                                     snapshot: BackendConfig.Snapshot) -> StreamResolving {
-        BackendConfig.makeClient(session: session, from: snapshot)?.resolver
-            ?? StreamResolver(session: session)
     }
 
     /// Shared init tail: registers audio-session observers, wires the debounced
@@ -233,28 +219,6 @@ final class PlayerManager: NSObject, ObservableObject {
         restorePlaybackState()
     }
 
-    /// The one production session views build backend clients against.
-    ///
-    /// Views must use this rather than calling `defaultURLSession()`: that
-    /// factory builds a delegate-backed `URLSession`, which retains itself
-    /// until invalidated, and SwiftUI re-creates view structs on every parent
-    /// render — so a per-view session would pile up sessions indefinitely.
-    static let sharedURLSession: URLSessionProtocol = defaultURLSession()
-
-    /// Shared production session factory. Internal (not private) so views that
-    /// build a backend client — SearchView — use the same configuration.
-    static func defaultURLSession() -> URLSessionProtocol {
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 60
-        config.urlCache = URLCache.shared
-        let session = URLSession(
-            configuration: config,
-            delegate: TLSPinningDelegate(),
-            delegateQueue: nil
-        )
-        return URLSessionAdapter(session: session)
-    }
 
     deinit {
         // flush() is a no-op in deinit (its [weak self] is already nil); save direct.

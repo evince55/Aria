@@ -37,9 +37,8 @@ struct ContentView: View {
         }
     }
 
-    /// Search needs a configured server — Aria's backend or a Subsonic one
-    /// with credentials. Without one the app runs as a local-files player and
-    /// the Search tab hides entirely. Read from `settingsManager`, not
+    /// Search needs a configured Aria server. Without one the app runs as a
+    /// local-files player and the Search tab hides entirely. Read from `settingsManager`, not
     /// `BackendConfig`, so the tab appears/disappears in the same pass as the
     /// edit that caused it (see `SettingsManager.isServerConfigured`).
     private var searchAvailable: Bool { settingsManager.isServerConfigured }
@@ -128,8 +127,7 @@ struct ContentView: View {
         }
         .onChange(of: settingsManager.isServerConfigured) { configured in
             // Losing the server while on Search would strand a hidden tab.
-            // Watching the derived flag covers every input that feeds it —
-            // URL, server type, and Subsonic credentials.
+            // Watching the derived flag catches every URL edit.
             if !configured, selectedTab == .search { selectedTab = .library }
         }
         .onChange(of: scenePhase) { newPhase in
