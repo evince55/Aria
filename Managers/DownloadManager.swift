@@ -98,7 +98,7 @@ final class DownloadManager: ObservableObject {
 
     func download(_ track: Track) async {
         let id = track.id
-        guard !track.isLocal,
+        guard track.isStreamed,
               id.range(of: Self.videoIDPattern, options: .regularExpression) != nil,
               byID[id] == nil, !active.contains(id) else { return }
 

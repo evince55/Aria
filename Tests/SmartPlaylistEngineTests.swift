@@ -5,10 +5,8 @@ final class SmartPlaylistEngineTests: XCTestCase {
 
     private typealias Candidate = SmartPlaylistEngine.SmartCandidate
 
-    private func track(_ id: String, title: String = "Title", artist: String = "Artist",
-                       localFile: String? = nil) -> Track {
-        Track(id: id, title: title, artist: artist, thumbnailURL: nil,
-              localFileURL: localFile.map { URL(fileURLWithPath: "/tmp/\($0)") })
+    private func track(_ id: String, title: String = "Title", artist: String = "Artist") -> Track {
+        Track(id: id, title: title, artist: artist, thumbnailURL: nil)
     }
 
     private func candidate(_ id: String, source: SmartSource = .localFile,
@@ -158,7 +156,6 @@ final class SmartPlaylistEngineTests: XCTestCase {
 
         let cands = SmartPlaylistEngine.candidates(
             localTracks: [ok, missing],
-            fileURL: { URL(fileURLWithPath: "/tmp/\($0.fileName)") },
             downloads: [rec],
             favorites: [track("fav1")]
         )
@@ -168,9 +165,17 @@ final class SmartPlaylistEngineTests: XCTestCase {
         XCTAssertEqual(local.fileName, "song.flac")
         XCTAssertEqual(local.album, "Album")
         XCTAssertEqual(local.addedAt, Date(timeIntervalSince1970: 500))
-        XCTAssertNotNil(local.track.localFileURL)
+        XCTAssertEqual(local.track.source, .library(ok.id))
         let dl = cands.first { $0.source == .download }!
         XCTAssertEqual(dl.track.id, "vid00000001")
         XCTAssertEqual(dl.addedAt, Date(timeIntervalSince1970: 600))
+    }
+
+    func test_candidates_favoriteLibraryTrack_getsFileNameFromLibrary() {
+        let lib = LocalTrack.fixture(fileName: "hires.flac")
+        let cands = SmartPlaylistEngine.candidates(localTracks: [lib], downloads: [],
+                                                   favorites: [lib.asTrack])
+        let fav = cands.first { $0.source == .favorite }
+        XCTAssertEqual(fav?.fileName, "hires.flac")
     }
 }

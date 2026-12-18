@@ -175,7 +175,6 @@ struct SmartPlaylistEditorView: View {
             working,
             candidates: SmartPlaylistEngine.candidates(
                 localTracks: localLibraryManager.tracks,
-                fileURL: { localLibraryManager.fileURL(for: $0) },
                 downloads: downloadManager.records,
                 favorites: favoritesManager.tracks
             ),

@@ -5,15 +5,19 @@ import XCTest
 final class PlayerManagerMissingTrackTests: XCTestCase {
     private var mockSession: MockURLSession!
     private var player: PlayerManager!
+    private var catalog: StubLibraryCatalog!
 
     override func setUp() {
         super.setUp()
         mockSession = MockURLSession()
-        player = PlayerManager(urlSession: mockSession)
+        catalog = StubLibraryCatalog()
+        player = PlayerManager(urlSession: mockSession,
+                               sources: PlaybackSources([LibraryPlaybackSource(catalog: catalog)]))
     }
 
     override func tearDown() {
         player = nil
+        catalog = nil
         mockSession = nil
         super.tearDown()
     }
@@ -33,10 +37,10 @@ final class PlayerManagerMissingTrackTests: XCTestCase {
             fileSizeBytes: 100, durationSeconds: 30,
             isMissing: true
         )
-        let presentTrack = presentLocal.asPlayerTrack(fileURL: presentURL)
-        let missingTrack = missingLocal.asPlayerTrack(
-            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("nope.mp3")
-        )
+        catalog.add(presentLocal, at: presentURL)
+        catalog.add(missingLocal, at: FileManager.default.temporaryDirectory.appendingPathComponent("nope.mp3"))
+        let presentTrack = presentLocal.asTrack
+        let missingTrack = missingLocal.asTrack
 
         player.playSlice([missingTrack, presentTrack], startIndex: 0)
 
@@ -133,11 +137,10 @@ final class PlayerManagerMissingTrackTests: XCTestCase {
             p3.id: presentURL3,
             m2.id: missingURL2
         ]
+        for local in library { catalog.add(local, at: urls[local.id]!) }
         let playable = library
             .filter { !$0.isMissing }
-            .map { local in
-                local.asPlayerTrack(fileURL: urls[local.id]!)
-            }
+            .map(\.asTrack)
 
         // Sanity checks: the test setup must actually distinguish
         // the OLD pre-fix code path from the NEW post-fix code path,
@@ -179,11 +182,9 @@ final class PlayerManagerMissingTrackTests: XCTestCase {
         // regressed — the helper would then return the unfiltered
         // library + unfiltered index, and `playSlice`'s internal
         // clamp would land on the wrong track.
-        let urlsClosure: (LocalTrack) -> URL = { local in urls[local.id]! }
         guard let result = LibraryView.playableStartIndex(
             in: library,
-            tappedTrack: p2,
-            fileURL: urlsClosure
+            tappedTrack: p2
         ) else {
             XCTFail("LibraryView.playableStartIndex returned nil for a present track")
             return
@@ -218,7 +219,8 @@ final class PlayerManagerMissingTrackTests: XCTestCase {
             isMissing: true
         )
 
-        player.play(localTrack: local, fileURL: url)
+        catalog.add(local, at: url)
+        player.play(localTrack: local)
 
         XCTAssertEqual(player.playerError, .trackMissing(trackID: "local:\(local.id.uuidString)"))
         XCTAssertEqual(player.playbackState, .ended)

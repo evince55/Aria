@@ -98,8 +98,7 @@ enum M3UPlaylist {
     /// found no match, so the UI can report "added 18 of 20".
     static func resolve(
         entries: [Entry],
-        libraryTracks: [LocalTrack],
-        fileURL: (LocalTrack) -> URL
+        libraryTracks: [LocalTrack]
     ) -> (tracks: [Track], unmatched: [Entry]) {
         var byFileName: [String: LocalTrack] = [:]
         var byTitleArtist: [String: LocalTrack] = [:]
@@ -124,7 +123,7 @@ enum M3UPlaylist {
                 continue
             }
             guard seen.insert(local.id).inserted else { continue }  // playlist listed it twice
-            tracks.append(local.asPlayerTrack(fileURL: fileURL(local)))
+            tracks.append(local.asTrack)
         }
         return (tracks, unmatched)
     }

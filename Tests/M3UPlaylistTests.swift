@@ -10,7 +10,6 @@ final class M3UPlaylistTests: XCTestCase {
                    durationSeconds: 200, album: nil, isMissing: missing)
     }
 
-    private func url(_ t: LocalTrack) -> URL { URL(fileURLWithPath: "/lib/\(t.fileName)") }
 
     // MARK: - Parse
 
@@ -71,10 +70,10 @@ final class M3UPlaylistTests: XCTestCase {
         let entries = [M3UPlaylist.Entry(path: "/elsewhere/PURPLE.FLAC", title: nil,
                                          artist: nil, durationSeconds: nil)]
         let (tracks, unmatched) = M3UPlaylist.resolve(entries: entries,
-                                                      libraryTracks: [track], fileURL: url)
+                                                      libraryTracks: [track])
         XCTAssertEqual(tracks.count, 1)
         XCTAssertTrue(unmatched.isEmpty)
-        XCTAssertNotNil(tracks[0].localFileURL)
+        XCTAssertEqual(tracks[0].source, .library(track.id))
     }
 
     func test_resolve_fallsBackToTitleArtist() {
@@ -82,7 +81,7 @@ final class M3UPlaylistTests: XCTestCase {
         let entries = [M3UPlaylist.Entry(path: "old/path/purple.flac", title: "Purple Rain",
                                          artist: "Prince", durationSeconds: nil)]
         let (tracks, unmatched) = M3UPlaylist.resolve(entries: entries,
-                                                      libraryTracks: [track], fileURL: url)
+                                                      libraryTracks: [track])
         XCTAssertEqual(tracks.count, 1, "file renamed on import should still resolve by metadata")
         XCTAssertTrue(unmatched.isEmpty)
     }
@@ -96,7 +95,7 @@ final class M3UPlaylistTests: XCTestCase {
             M3UPlaylist.Entry(path: "a.mp3", title: nil, artist: nil, durationSeconds: nil),
         ]
         let (tracks, unmatched) = M3UPlaylist.resolve(entries: entries,
-                                                      libraryTracks: [a, b], fileURL: url)
+                                                      libraryTracks: [a, b])
         XCTAssertEqual(tracks.map(\.title), ["B", "A"], "playlist order wins over library order")
         XCTAssertEqual(unmatched.map(\.fileName), ["missing.mp3"])
     }
@@ -110,7 +109,7 @@ final class M3UPlaylistTests: XCTestCase {
             M3UPlaylist.Entry(path: "here.mp3", title: nil, artist: nil, durationSeconds: nil),
         ]
         let (tracks, unmatched) = M3UPlaylist.resolve(entries: entries,
-                                                      libraryTracks: [gone, ok], fileURL: url)
+                                                      libraryTracks: [gone, ok])
         XCTAssertEqual(tracks.count, 1, "missing-file tracks aren't candidates; dupes collapse")
         XCTAssertEqual(unmatched.count, 1)
     }
@@ -137,12 +136,12 @@ final class M3UPlaylistTests: XCTestCase {
         let lib = [local("One", artist: "A", fileName: "one.flac"),
                    local("Two", artist: "B", fileName: "two.mp3")]
         let exported = M3UPlaylist.write(
-            tracks: lib.map { $0.asPlayerTrack(fileURL: url($0)) },
-            fileName: { t in lib.first { "local:\($0.id.uuidString)" == t.id }?.fileName }
+            tracks: lib.map(\.asTrack),
+            fileName: { t in lib.first { Track.libraryID($0.id) == t.id }?.fileName }
         )
         let entries = try M3UPlaylist.parse(exported)
         let (tracks, unmatched) = M3UPlaylist.resolve(entries: entries,
-                                                      libraryTracks: lib, fileURL: url)
+                                                      libraryTracks: lib)
         XCTAssertEqual(tracks.map(\.title), ["One", "Two"])
         XCTAssertTrue(unmatched.isEmpty)
     }

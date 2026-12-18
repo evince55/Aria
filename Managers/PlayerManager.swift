@@ -65,6 +65,8 @@ final class PlayerManager: NSObject, ObservableObject {
     }
 
     let eq: EQController
+    /// Finds the current file and artwork for library tracks.
+    private let sources: PlaybackSources
 
     enum PlaybackState: Equatable {
         case idle
@@ -179,8 +181,12 @@ final class PlayerManager: NSObject, ObservableObject {
     init(
         urlSession: URLSessionProtocol,
         eq: EQController = EQController(),
-        playbackStore: KeyValueStore = InMemoryKeyValueStore()
+        playbackStore: KeyValueStore = InMemoryKeyValueStore(),
+        sources: PlaybackSources? = nil
     ) {
+        // Optional because a default argument is evaluated off the main
+        // actor, where `PlaybackSources()` can't be built.
+        self.sources = sources ?? PlaybackSources()
         self.urlSession = urlSession
         self.prefetcher = StreamPrefetcher(resolver: StreamResolver(session: urlSession))
         self.radioService = RadioService(session: urlSession)
@@ -310,15 +316,52 @@ final class PlayerManager: NSObject, ObservableObject {
     /// Used by `previousTrack()` and Repeat-All looping, which manage history
     /// themselves.
     private func startPlayback(_ track: Track) {
-        if let localURL = track.localFileURL {
-            playLocal(track: track, fileURL: localURL)
-        } else if let downloaded = downloads?.localURL(for: track.id) {
-            // Prefer an offline download of a streamed track — plays from disk,
-            // no network, EQ tap still applies.
-            playLocal(track: track, fileURL: downloaded)
-        } else {
-            playStreamed(track: track)
+        switch track.source {
+        case .library:
+            guard availability(of: track) == .available,
+                  let item = sources.immediateItem(for: track) else {
+                markUnplayable(track)
+                return
+            }
+            playLocal(track: track, fileURL: item.url)
+        case .stream:
+            if let downloaded = downloads?.localURL(for: track.id) {
+                // Prefer an offline download — plays from disk, no network,
+                // EQ tap still applies.
+                playLocal(track: track, fileURL: downloaded)
+            } else {
+                playStreamed(track: track)
+            }
+        case .retired:
+            markUnplayable(track)
         }
+    }
+
+    /// Whether `track` can play now. Streams are assumed playable (the server
+    /// decides); library tracks ask the sources; retired ids never play.
+    func availability(of track: Track) -> TrackAvailability {
+        switch track.source {
+        case .library: return sources.availability(of: track)
+        case .stream: return .available
+        case .retired: return .unsupported
+        }
+    }
+
+    /// Artwork for `track`: the library's current file for library tracks,
+    /// the saved remote URL otherwise.
+    func artworkURL(for track: Track) -> URL? {
+        if case .library = track.source { return sources.artworkURL(for: track) }
+        return track.thumbnailURL
+    }
+
+    /// Shows `track` as current but not playing, with the missing-file banner.
+    private func markUnplayable(_ track: Track) {
+        currentTrack = track
+        currentArtworkURL = artworkURL(for: track)
+        isPlaying = false
+        playbackState = .ended
+        playerError = .trackMissing(trackID: track.id)
+        nowPlaying.updateNowPlaying()
     }
 
     private func recordHistory(_ track: Track) {
@@ -328,12 +371,9 @@ final class PlayerManager: NSObject, ObservableObject {
         }
     }
 
-    /// Convenience: starts playback of a library entry. Equivalent to
-    /// `play(track.asPlayerTrack(fileURL:))` but keeps the call site
-    /// explicit about which file is being played.
-    func play(localTrack: LocalTrack, fileURL: URL) {
-        let track = localTrack.asPlayerTrack(fileURL: fileURL)
-        play(track)
+    /// Starts playback of a library entry. The file is looked up when it plays.
+    func play(localTrack: LocalTrack) {
+        play(localTrack.asTrack)
     }
 
     // MARK: - Playback paths
@@ -365,20 +405,16 @@ final class PlayerManager: NSObject, ObservableObject {
     /// same AVPlayer path as streams; EQ, when on, is applied by its tap.
     private func playLocal(track: Track, fileURL: URL) {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            self.currentTrack = track
-            self.isPlaying = false
-            self.playbackState = .ended
-            self.playerError = .trackMissing(trackID: track.id)
-            self.nowPlaying.updateNowPlaying()
+            markUnplayable(track)
             return
         }
         playGeneration += 1
         let gen = playGeneration
-        log.notice("play local track=\(track.id, privacy: .public) gen=\(gen) eq=\(self.eq.isEnabled, privacy: .public) hasArtwork=\(track.thumbnailURL != nil, privacy: .public)")
+        log.notice("play local track=\(track.id, privacy: .public) gen=\(gen) eq=\(self.eq.isEnabled, privacy: .public) hasArtwork=\(self.artworkURL(for: track) != nil, privacy: .public)")
         nowPlaying.activateAudioSession()
 
         currentTrack = track
-        currentArtworkURL = track.thumbnailURL
+        currentArtworkURL = artworkURL(for: track)
         currentVideoID = nil  // local file — nothing to re-resolve
         didRetryResolve = false
         isPlaying = true
@@ -388,8 +424,8 @@ final class PlayerManager: NSObject, ObservableObject {
         stopAllPlayback()
         applyPendingResume()
         nowPlaying.updateNowPlaying()
-        if let artworkURL = track.thumbnailURL {
-            nowPlaying.loadArtwork(from: artworkURL)
+        if let artwork = currentArtworkURL {
+            nowPlaying.loadArtwork(from: artwork)
         }
         currentStreamURL = fileURL
         // Local files play through AVPlayer too; EQ (if on) is applied by the
@@ -619,18 +655,15 @@ final class PlayerManager: NSObject, ObservableObject {
     /// contiguous slice of a library/playlist (e.g. the Library tab
     /// when the user taps a track in the middle of the list).
     ///
-    /// Local tracks flagged `isMissing` (file is no longer on disk)
-    /// are filtered out before queuing so a single missing entry
-    /// doesn't trigger a 1-by-1 playback error.
+    /// Tracks that can't play now (a missing library file, a retired id)
+    /// are filtered out before queuing, so a single bad entry doesn't stop
+    /// the rest.
     func playSlice(_ tracks: [Track], startIndex: Int) {
         guard !tracks.isEmpty else { return }
-        let missing = tracks.filter { $0.isLocal && $0.isMissing }
-        let playable = tracks.filter { track in
-            guard track.isLocal else { return true }
-            return !track.isMissing
-        }
-        if !missing.isEmpty {
-            log.notice("playSlice skipped \(missing.count) missing track(s)")
+        let playable = tracks.filter { availability(of: $0) == .available }
+        let skipped = tracks.count - playable.count
+        if skipped > 0 {
+            log.notice("playSlice skipped \(skipped) unplayable track(s)")
         }
         guard !playable.isEmpty else { return }
         // Explicit collection playback supersedes any active radio session.
@@ -873,7 +906,7 @@ final class PlayerManager: NSObject, ObservableObject {
         // Warm the next few streamed tracks (skip local files and ones already
         // downloaded — those need no resolve).
         let ids = queue.prefix(Self.prefetchDepth)
-            .filter { $0.localFileURL == nil && downloads?.localURL(for: $0.id) == nil && !$0.id.isEmpty }
+            .filter { $0.isStreamed && downloads?.localURL(for: $0.id) == nil }
             .map(\.id)
         guard !ids.isEmpty else { return }
         Task { [prefetcher] in await prefetcher?.prefetch(ids) }
@@ -1014,7 +1047,7 @@ final class PlayerManager: NSObject, ObservableObject {
         queue = snapshot.queue
         if let track = snapshot.currentTrack {
             currentTrack = track
-            currentArtworkURL = track.thumbnailURL
+            currentArtworkURL = artworkURL(for: track)
             currentTime = snapshot.positionSeconds
             duration = snapshot.durationSeconds
             seekTarget = snapshot.positionSeconds > 0 ? snapshot.positionSeconds : nil
