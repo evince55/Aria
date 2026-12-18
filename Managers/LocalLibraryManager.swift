@@ -301,6 +301,11 @@ final class LocalLibraryManager: ObservableObject {
 
         let original = try Data(contentsOf: sourceURL)
         let id = UUID()
+        // The file lands on disk before the track joins `tracks` (metadata
+        // and cover lookups suspend in between); mark it in flight so a
+        // foreground `cleanupOrphans()` in that window doesn't delete it.
+        inFlightImportIDs.insert(id.uuidString)
+        defer { inFlightImportIDs.remove(id.uuidString) }
         let ext = sourceURL.pathExtension
         let fileName = ext.isEmpty ? id.uuidString : "\(id.uuidString).\(ext)"
         let destURL = libraryDirectory.appendingPathComponent(fileName)
@@ -463,7 +468,7 @@ final class LocalLibraryManager: ObservableObject {
             track.fileName.count >= uuidPrefixLength
                 ? String(track.fileName.prefix(uuidPrefixLength))
                 : nil
-        })
+        }).union(inFlightImportIDs)
 
         let liveArtworkFileNames = Set(tracks.compactMap { track -> String? in
             guard let name = track.artworkFileName, !name.isEmpty else { return nil }
@@ -655,6 +660,10 @@ final class LocalLibraryManager: ObservableObject {
     /// track that failed here is still retried on the *next* launch (this
     /// set is not persisted), per the "best-effort, offline-safe" contract.
     private var attemptedRemoteCoverTrackIDs: Set<UUID> = []
+
+    /// On-disk UUIDs of imports whose file is written but whose track isn't
+    /// in `tracks` yet. `cleanupOrphans()` treats them as live.
+    private var inFlightImportIDs: Set<String> = []
 
     /// Best-effort remote cover fetch for a track that has no embedded
     /// artwork. Builds the `/api/cover` query from title/artist/duration,
