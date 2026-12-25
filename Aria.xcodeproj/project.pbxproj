@@ -14,11 +14,19 @@
 			remoteGlobalIDString = D7D8FDAA2FB68CD200BDEF51;
 			remoteInfo = "Aria - Music Browser";
 		};
+		A1B2C3D4E5F60718293A5C06 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D7D8FDA32FB68CD200BDEF51 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D7D8FDAA2FB68CD200BDEF51;
+			remoteInfo = "Aria - Music Browser";
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		A1B2C3D4E5F60718293A4B5D /* AriaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AriaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D7D8FDAB2FB68CD200BDEF51 /* Aria - Music Browser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Aria - Music Browser.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F60718293A5C00 /* AriaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AriaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -57,6 +65,11 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
+		A1B2C3D4E5F60718293A5C05 /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -68,6 +81,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		D7D8FDA82FB68CD200BDEF51 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F60718293A5C03 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -87,6 +107,7 @@
 				D7D8FDD12FB79AE400BDEF51 /* Managers */,
 				D7D8FDE12FB79B000BDEF51 /* Resources */,
 				A1B2C3D4E5F60718293A4B61 /* Tests */,
+				A1B2C3D4E5F60718293A5C05 /* UITests */,
 				D7D8FDAC2FB68CD200BDEF51 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -96,6 +117,7 @@
 			children = (
 				D7D8FDAB2FB68CD200BDEF51 /* Aria - Music Browser.app */,
 				A1B2C3D4E5F60718293A4B5D /* AriaTests.xctest */,
+				A1B2C3D4E5F60718293A5C00 /* AriaUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -153,6 +175,29 @@
 			productReference = D7D8FDAB2FB68CD200BDEF51 /* Aria - Music Browser.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A1B2C3D4E5F60718293A5C01 /* AriaUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F60718293A5C0A /* Build configuration list for PBXNativeTarget "AriaUITests" */;
+			buildPhases = (
+				A1B2C3D4E5F60718293A5C02 /* Sources */,
+				A1B2C3D4E5F60718293A5C03 /* Frameworks */,
+				A1B2C3D4E5F60718293A5C04 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1B2C3D4E5F60718293A5C07 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A1B2C3D4E5F60718293A5C05 /* UITests */,
+			);
+			name = AriaUITests;
+			packageProductDependencies = (
+			);
+			productName = AriaUITests;
+			productReference = A1B2C3D4E5F60718293A5C00 /* AriaUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -184,6 +229,7 @@
 			targets = (
 				D7D8FDAA2FB68CD200BDEF51 /* Aria - Music Browser */,
 				A1B2C3D4E5F60718293A4B5C /* AriaTests */,
+				A1B2C3D4E5F60718293A5C01 /* AriaUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -197,6 +243,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		D7D8FDA92FB68CD200BDEF51 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F60718293A5C04 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -220,6 +273,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F60718293A5C02 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -227,6 +287,11 @@
 			isa = PBXTargetDependency;
 			target = D7D8FDAA2FB68CD200BDEF51 /* Aria - Music Browser */;
 			targetProxy = A1B2C3D4E5F60718293A4B62 /* PBXContainerItemProxy */;
+		};
+		A1B2C3D4E5F60718293A5C07 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D7D8FDAA2FB68CD200BDEF51 /* Aria - Music Browser */;
+			targetProxy = A1B2C3D4E5F60718293A5C06 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -475,6 +540,42 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4E5F60718293A5C08 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UMMQB88PD3;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.6;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.evince55.aria.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "Aria - Music Browser";
+			};
+			name = Debug;
+		};
+		A1B2C3D4E5F60718293A5C09 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = UMMQB88PD3;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.6;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.evince55.aria.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = "Aria - Music Browser";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -501,6 +602,15 @@
 			buildConfigurations = (
 				D7D8FDB72FB68CD500BDEF51 /* Debug */,
 				D7D8FDB82FB68CD500BDEF51 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B2C3D4E5F60718293A5C0A /* Build configuration list for PBXNativeTarget "AriaUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F60718293A5C08 /* Debug */,
+				A1B2C3D4E5F60718293A5C09 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
