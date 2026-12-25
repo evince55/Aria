@@ -215,7 +215,7 @@ struct LibraryView: View {
                     List {
                         ForEach(playlistsManager.playlists) { playlist in
                             Button {
-                                let asTrack = track.asPlayerTrack(fileURL: libraryManager.fileURL(for: track))
+                                let asTrack = track.asTrack
                                 playlistsManager.addTrack(asTrack, to: playlist)
                                 addToPlaylistTrack = nil
                             } label: {
@@ -503,8 +503,7 @@ struct LibraryView: View {
             let entries = try M3UPlaylist.parse(text)
             let (tracks, unmatched) = M3UPlaylist.resolve(
                 entries: entries,
-                libraryTracks: libraryManager.tracks,
-                fileURL: { libraryManager.fileURL(for: $0) }
+                libraryTracks: libraryManager.tracks
             )
             guard !tracks.isEmpty else {
                 importError = "None of the \(entries.count) entries matched tracks in your library. Import the audio files first, then import the playlist."
@@ -567,12 +566,12 @@ struct LibraryView: View {
     }
 
     /// Hold-to-queue for a local file. Skips tracks with no bytes on disk
-    /// (`isMissing`) so a placeholder entry isn't enqueued. Converts to a
-    /// playable `Track` via the injected library manager's file URL.
+    /// (`isMissing`) so a placeholder entry isn't enqueued. Queues the
+    /// library reference; the player looks the file up.
     private func enqueueLocal(_ track: LocalTrack, playNext: Bool) {
         guard !track.isMissing else { return }
         Haptics.medium()
-        let asTrack = track.asPlayerTrack(fileURL: libraryManager.fileURL(for: track))
+        let asTrack = track.asTrack
         if playNext {
             playerManager.playNext(asTrack)
         } else {
@@ -600,8 +599,7 @@ struct LibraryView: View {
         let library = vm.tracks
         guard let result = Self.playableStartIndex(
             in: library,
-            tappedTrack: track,
-            fileURL: { libraryManager.fileURL(for: $0) }
+            tappedTrack: track
         ) else { return }
         playerManager.playSlice(result.playable, startIndex: result.startIndex)
     }
@@ -623,13 +621,10 @@ struct LibraryView: View {
     /// `test_playSlice_skippedMissingTracks_preservesStartIndex`.
     static func playableStartIndex(
         in library: [LocalTrack],
-        tappedTrack: LocalTrack,
-        fileURL: (LocalTrack) -> URL
+        tappedTrack: LocalTrack
     ) -> (playable: [Track], startIndex: Int)? {
-        let playable = library
-            .filter { !$0.isMissing }
-            .map { $0.asPlayerTrack(fileURL: fileURL($0)) }
-        guard let idx = playable.firstIndex(where: { $0.id == "local:\(tappedTrack.id.uuidString)" }) else {
+        let playable = library.filter { !$0.isMissing }.map(\.asTrack)
+        guard let idx = playable.firstIndex(where: { $0.id == Track.libraryID(tappedTrack.id) }) else {
             return nil
         }
         return (playable, idx)
@@ -637,9 +632,7 @@ struct LibraryView: View {
 
     private func playAll() {
         guard !vm.tracks.isEmpty else { return }
-        let asTracks = vm.tracks.map {
-            $0.asPlayerTrack(fileURL: libraryManager.fileURL(for: $0))
-        }
+        let asTracks = vm.tracks.map(\.asTrack)
         playerManager.playSlice(asTracks, startIndex: 0)
     }
 

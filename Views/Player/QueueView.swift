@@ -4,6 +4,8 @@ struct QueueView: View {
     @EnvironmentObject private var playerManager: PlayerManager
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var playlistsManager: PlaylistsManager
+    /// Observed so rows re-dim when a library file is deleted or restored.
+    @EnvironmentObject private var localLibraryManager: LocalLibraryManager
     @Environment(\.dismiss) private var dismiss
 
     @State private var showSaveDialog = false
@@ -136,7 +138,7 @@ struct QueueView: View {
                             .foregroundColor(tokens.textSecondary)
                             .frame(width: 24)
 
-                        TrackThumbnail(url: track.thumbnailURL, size: 44, cornerRadius: DS.Radius.sm, tokens: tokens)
+                        TrackThumbnail(track: track, size: 44, cornerRadius: DS.Radius.sm, tokens: tokens)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(track.title)
@@ -154,6 +156,7 @@ struct QueueView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .opacity(playerManager.availability(of: track) == .available ? 1 : 0.55)
                 .listRowBackground(tokens.background)
                 .listRowSeparatorTint(tokens.hairline)
                 .listRowInsets(EdgeInsets(top: 4, leading: DS.Spacing.lg, bottom: 4, trailing: DS.Spacing.lg))

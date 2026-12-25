@@ -296,25 +296,37 @@ final class LibrarySyncService {
             }
         }
 
+        // A saved track is worth indexing only if it can still play: streams
+        // always, library tracks only while their file is in the library,
+        // retired (Subsonic) ids never.
+        let presentLibraryIDs = Set(localTracks.filter { !$0.isMissing }.map { Track.libraryID($0.id) })
+        func isIndexable(_ track: Track) -> Bool {
+            switch track.source {
+            case .stream: return true
+            case .library: return presentLibraryIDs.contains(track.id)
+            case .retired: return false
+            }
+        }
+
         for local in localTracks where !local.isMissing {
             add(
-                id: "local:\(local.id.uuidString)",
+                id: Track.libraryID(local.id),
                 title: local.title,
                 artist: local.artist ?? "This Device",
                 album: local.album,
                 duration: local.durationSeconds)
         }
-        for track in favorites where !track.isMissing {
+        for track in favorites where isIndexable(track) {
             add(id: track.id, title: track.title, artist: track.artist,
                 album: track.album, duration: track.duration)
         }
         for playlist in playlists {
-            for track in playlist.tracks where !track.isMissing {
+            for track in playlist.tracks where isIndexable(track) {
                 add(id: track.id, title: track.title, artist: track.artist,
                     album: track.album, duration: track.duration)
             }
         }
-        for track in recentlyPlayed where !track.isMissing {
+        for track in recentlyPlayed where isIndexable(track) {
             add(id: track.id, title: track.title, artist: track.artist,
                 album: track.album, duration: track.duration)
         }

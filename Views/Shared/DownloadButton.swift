@@ -10,7 +10,7 @@ struct DownloadButton: View {
     @State private var confirmRemove = false
 
     var body: some View {
-        if track.isLocal {
+        if !track.isStreamed {
             EmptyView()
         } else {
             let state = downloadManager.state(for: track.id)

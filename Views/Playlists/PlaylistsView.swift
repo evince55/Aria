@@ -7,6 +7,7 @@ struct PlaylistsView: View {
     @EnvironmentObject private var favoritesManager: FavoritesManager
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var smartPlaylistsManager: SmartPlaylistsManager
+    @EnvironmentObject private var localLibraryManager: LocalLibraryManager
 
     @State private var selectedTab: PlaylistTab = .recentlyAdded
     @State private var smartEditorDraft: SmartPlaylist?
@@ -200,7 +201,7 @@ struct PlaylistsView: View {
         } label: {
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 Group {
-                    if let url = playlist.previewThumbnailURL {
+                    if let url = TrackArtwork.url(for: playlist.tracks.last, library: localLibraryManager) {
                         AsyncCachedImage(url: url, cornerRadius: DS.Radius.md, targetSize: 130) {
                             ArtworkPlaceholder(tokens: tokens, cornerRadius: DS.Radius.md)
                         }
@@ -322,7 +323,7 @@ struct PlaylistsView: View {
             recentlyPlayedManager.trackPlayed(track)
         } label: {
             HStack(spacing: DS.Spacing.sm) {
-                TrackThumbnail(url: track.thumbnailURL, size: 44, cornerRadius: DS.Radius.sm, tokens: tokens)
+                TrackThumbnail(track: track, size: 44, cornerRadius: DS.Radius.sm, tokens: tokens)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(track.title)
                         .font(DS.Typography.bodyEm)
@@ -489,7 +490,7 @@ struct PlaylistsView: View {
         } label: {
             HStack(spacing: DS.Spacing.md) {
                 Group {
-                    if let url = playlist.previewThumbnailURL {
+                    if let url = TrackArtwork.url(for: playlist.tracks.last, library: localLibraryManager) {
                         AsyncCachedImage(url: url, cornerRadius: DS.Radius.sm, targetSize: 52) {
                             ArtworkPlaceholder(tokens: tokens, cornerRadius: DS.Radius.sm)
                         }

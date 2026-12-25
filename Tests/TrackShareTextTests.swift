@@ -17,8 +17,7 @@ final class TrackShareTextTests: XCTestCase {
         let local = Track(
             id: "local:9F2C1D34-0000-0000-0000-000000000000",
             title: "Song", artist: "Artist",
-            thumbnailURL: nil,
-            localFileURL: URL(fileURLWithPath: "/tmp/song.flac")
+            thumbnailURL: nil
         )
         let subsonic = Track(id: "subsonic:abc123", title: "Song", artist: "Artist", thumbnailURL: nil)
         let streamed = Track(id: "dQw4w9WgXcQ", title: "Song", artist: "Artist", thumbnailURL: nil)

@@ -126,26 +126,10 @@ struct LocalTrack: Identifiable, Codable, Hashable {
         return AppPaths.artworkDirectory.appendingPathComponent(artworkFileName)
     }
 
-    /// Converts this library entry to a `Track` suitable for playback
-    /// and for storage in a `Playlist`. The resulting `Track` has
-    /// `localFileURL` set, which `PlayerManager` uses to dispatch
-    /// to the local playback path.
-    ///
-    /// `artworkURL` defaults to the container-resolved computed
-    /// `artworkURL`; callers that already hold a manager-resolved URL
-    /// (resolved against an injected library directory) may pass it
-    /// explicitly. Existing call sites that omit the parameter keep
-    /// working and now get a valid current-container artwork URL.
-    func asPlayerTrack(fileURL: URL, artworkURL: URL? = nil) -> Track {
-        Track(
-            id: "local:\(id.uuidString)",
-            title: title,
-            artist: artist ?? "This Device",
-            thumbnailURL: artworkURL ?? self.artworkURL,
-            localFileURL: fileURL,
-            isMissing: isMissing,
-            duration: durationSeconds,
-            album: album
-        )
+    /// The saved form of this library entry: identity and display fields
+    /// only. Playback and artwork are looked up from the library.
+    var asTrack: Track {
+        Track(id: Track.libraryID(id), title: title, artist: artist ?? "This Device",
+              thumbnailURL: nil, duration: durationSeconds, album: album)
     }
 }

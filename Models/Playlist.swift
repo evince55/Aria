@@ -7,10 +7,6 @@ struct Playlist: Identifiable, Codable, Hashable {
     var createdAt: Date = Date()
     var lastPlayedAt: Date?
 
-    var previewThumbnailURL: URL? {
-        tracks.last?.thumbnailURL
-    }
-
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
     }
